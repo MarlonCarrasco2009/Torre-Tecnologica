@@ -351,6 +351,6 @@ export function mobiliarioC({grupo,caja,disco,letrero,baldosas}){
     caja(m,'Superficie de consulta',0,.963,0,1.08,.026,.47,'#81908a');
     caja(m,'Carpeta de trabajo',.28,.996,-.02,.41,.037,.32,'#af9474');
   }
-  return {cocina,cafeteria,banos,apoyo,balda,sanitarioPersonal,vigilancia,archivo,bancoApoyo};
+  return {cocina,cafeteria,banos,apoyo,balda,sanitarioPersonal,vigilancia,archivo,bancoApoyo,inodoro};
 }
 

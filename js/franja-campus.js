@@ -45,6 +45,21 @@ export function compactarFranja(campus){
   }
   function visitar(objeto,referenciaX){
     referenciaX=objeto.userData.referenciaLongitudinalX??referenciaX;
+    // La rampa es recta entre sus descansos. Transforma el tablero, los postes
+    // y los pasamanos juntos para conservar los encuentros a lo largo del tramo.
+    if(objeto.userData.extremosRampa){
+      const {sur,norte}=objeto.userData.extremosRampa;
+      const a=objeto.localToWorld(new THREE.Vector3(sur.x,sur.y,sur.z));
+      const b=objeto.localToWorld(new THREE.Vector3(norte.x,norte.y,norte.z));
+      const inicio=ajustarZ(a.z,a.x),fin=ajustarZ(b.z,b.x);
+      const escala=(fin-inicio)/(b.z-a.z);
+      const ajuste=new THREE.Matrix4().makeScale(1,1,escala);
+      ajuste.setPosition(ajustarX(a.x)-a.x,0,inicio-escala*a.z);
+      const local=objeto.parent.matrixWorld.clone().invert().multiply(ajuste).multiply(objeto.matrixWorld);
+      local.decompose(objeto.position,objeto.quaternion,objeto.scale);
+      objeto.updateMatrixWorld(true);
+      return;
+    }
     caja.setFromObject(objeto);
     if(!caja.isEmpty()){
       const dx=caja.max.x<=9?reduccionPasillo:

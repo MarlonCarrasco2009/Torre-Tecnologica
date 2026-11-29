@@ -83,8 +83,10 @@ export function crearBebederos(padre){
       return true;
     },
     actualizar(dt){
+      let movimiento=false;
       for(const estado of estados){
         if(estado.restante<=0)continue;
+        movimiento=true;
         estado.restante=Math.max(0,estado.restante-dt);estado.tiempo+=dt;
         estado.agua.visible=estado.restante>0;
         if(!estado.agua.visible)estado.boton.position.z=.709;
@@ -94,6 +96,7 @@ export function crearBebederos(padre){
           gota.scale.setScalar(.6+.4*Math.sin(t*Math.PI));
         });
       }
+      return movimiento;
     }
   };
 }

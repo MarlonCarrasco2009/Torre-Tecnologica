@@ -218,7 +218,7 @@ function rotuloFachada(padre,texto,{x=0,y,z=.205,ancho,alto=.48,color='#f4f3ef',
 // Dos fachadas del patio de A: huecos reales y hojas que abren hacia el interior.
 export const finVidrioAdmision=2.4-1.5;
 export function fachadaTorreA(padre,{x,z,largo,baseY,tipo,alto=4.4,
-  altoLiso=alto,
+  altoLiso=alto,coordPuerta=t=>t,
   finPanel=(inicio,limite,ancho)=>Math.min(limite,inicio+ancho)}){
   const fachada=new THREE.Group();fachada.position.set(x,baseY,z);fachada.rotation.y=Math.PI/2;
   fachada.name=tipo==='admision'?'Fachada de Informes / Admisión':tipo==='estudiantes'?'Fachada de Experiencia Estudiantil':'Fachada de Sala de Conferencias';
@@ -278,8 +278,15 @@ export function fachadaTorreA(padre,{x,z,largo,baseY,tipo,alto=4.4,
     const g=new THREE.Group();g.name=cristal?`Hoja delgada de vidrio ${indice}`:`Puerta de conferencias ${indice}`;
     const bisagra=(cristal?indice===2:indice===2||indice===5)?1:-1;
     // Holgura dentro del marco y bisagras opuestas en cada pareja.
-    ancho-=.1;
-    g.position.x=centro+bisagra*ancho/2;
+    if(estudiantes){
+      const eje=centro+bisagra*(ancho/2-.055);
+      const encuentro=centro-bisagra*ancho/2;
+      g.position.x=eje;
+      ancho=Math.abs(coordPuerta(eje)-coordPuerta(encuentro))-.022;
+    }else{
+      ancho-=.1;
+      g.position.x=centro+bisagra*ancho/2;
+    }
     g.rotation.y=0;
     g.userData={puerta:true,tipo:cristal?'vidrio':'opaca',centroVano:centro,ancho,espesor:cristal?.035:.065};fachada.add(g);
     Object.assign(g.userData,{puertaAuditorio:!cristal,puertaInteractiva:true,abierta:false,

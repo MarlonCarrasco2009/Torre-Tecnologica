@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ajustarZ } from './franja-campus.js';
-import { CONFIG,AMBIENTES,entrepisoA,espesorMuroFrontalA } from './config.js';
+import { CONFIG,AMBIENTES,entrepisoA,espesorMuroFrontalA,anchoPasilloOesteA,desnivelRemateFrontalA } from './config.js';
 import { crearIngreso } from './ingreso.js';
 import { bloque,placa,columna,etiqueta } from './geometria.js';
 import { aplicarPiedraPisos } from './piedra-piso.js';
@@ -19,13 +19,11 @@ const topicoA=AMBIENTES.A.find(ambiente=>ambiente.id==='a-topico');
 const oesteLosaA=(topicoA.x-topicoA.ancho/2)*CONFIG.torres.A.ancho/16-.15;
 const esteLosaA=13*CONFIG.torres.A.ancho/32+.15;
 const recorteFrontalA=oesteLosaA+CONFIG.torres.A.ancho/2;
-const extensionOesteA=1;
 const caraExteriorAula=CONFIG.torres.B.x+CONFIG.torres.B.ancho/2+.3;
 const nivelLlegadaEscaleras=1.35;
 const nivelExplanada=nivelLlegadaEscaleras-.01;
 const pavimentoRampa=CONFIG.acabados.rampa;
-const materialBordeJardin=new THREE.MeshStandardMaterial({color:'#292c30',roughness:.92});
-const materialTapaJardin=new THREE.MeshStandardMaterial({color:'#45494f',roughness:.86});
+const materialBordeJardin=new THREE.MeshStandardMaterial({color:CONFIG.acabados.muroJardin,roughness:.9});
 
 function aplicarRayasRampas(grupo){
   const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;
@@ -96,7 +94,7 @@ function bordeJardin(grupo,puntos,nivelCesped,espesor=.5,colorBorde=null,ladosAb
   if(!ladosAbiertos.length){
     for(const [nombre,nivel,alto,material] of [
       ['Muro plomo de contención del jardín',base,coronacion-altoTapa-base,materialBordeJardin],
-      ['Coronación ploma del jardín',coronacion-altoTapa,altoTapa,materialTapaJardin]
+      ['Coronación ploma del jardín',coronacion-altoTapa,altoTapa,materialBordeJardin]
     ]){
       const geometria=new THREE.ExtrudeGeometry(forma,{depth:alto,bevelEnabled:false});
       geometria.rotateX(-Math.PI/2);
@@ -119,7 +117,7 @@ function bordeJardin(grupo,puntos,nivelCesped,espesor=.5,colorBorde=null,ladosAb
         new THREE.Vector2(nx,-nz),interior[siguiente].clone(),interior[i].clone()]);
       for(const [nombre,nivel,alto,material] of [
         ['Muro plomo de contención del jardín',base,coronacion-altoTapa-base,materialBordeJardin],
-        ['Coronación ploma del jardín',coronacion-altoTapa,altoTapa,materialTapaJardin]
+        ['Coronación ploma del jardín',coronacion-altoTapa,altoTapa,materialBordeJardin]
       ]){
         const geometria=new THREE.ExtrudeGeometry(formaTramo,{depth:alto,bevelEnabled:false});
         geometria.rotateX(-Math.PI/2);
@@ -138,7 +136,7 @@ function bordeJardin(grupo,puntos,nivelCesped,espesor=.5,colorBorde=null,ladosAb
 function jardin(grupo,x,z,ancho,fondo,arboles=0,altura=.415){
   const base=.12;
   bloque(grupo,{x,y:(base+altura-.055)/2,z,ancho:ancho-.1,alto:altura-.055-base,
-    fondo:fondo-.1,color:'#9aa6ad'});
+    fondo:fondo-.1,color:CONFIG.acabados.muroJardin});
   placa(grupo,{x,y:altura-.03,z,ancho:ancho-.28,fondo:fondo-.28,color:'#3a9676'});
   bordeJardin(grupo,[[x-ancho/2,z-fondo/2],[x+ancho/2,z-fondo/2],
     [x+ancho/2,z+fondo/2],[x-ancho/2,z+fondo/2]],altura,.75);
@@ -156,7 +154,7 @@ function jardin(grupo,x,z,ancho,fondo,arboles=0,altura=.415){
 function jardinAbierto(grupo,{x,z,ancho,fondo,altura,abierto='sur'}){
   const base=.12,coronacion=altura+.65,altoTapa=.1,espesor=.75;
   bloque(grupo,{x,y:(base+altura-.055)/2,z,ancho:ancho-.1,alto:altura-.055-base,
-    fondo:fondo-.1,color:'#9aa6ad'});
+    fondo:fondo-.1,color:CONFIG.acabados.muroJardin});
   placa(grupo,{x,y:altura-.03,z,ancho:ancho-.28,fondo:fondo-.28,color:'#3a9676'});
   const altoMuro=coronacion-altoTapa-base;
   const yMuro=base+altoMuro/2;
@@ -168,8 +166,8 @@ function jardinAbierto(grupo,{x,z,ancho,fondo,altura,abierto='sur'}){
   };
   for(const [lado,datos] of Object.entries(lados)){
     if(lado===abierto) continue;
-    bloque(grupo,{...datos,y:yMuro,alto:altoMuro,color:'#08090b'});
-    bloque(grupo,{...datos,y:coronacion-altoTapa/2,alto:altoTapa,color:'#08090b'});
+    bloque(grupo,{...datos,y:yMuro,alto:altoMuro,color:CONFIG.acabados.muroJardin});
+    bloque(grupo,{...datos,y:coronacion-altoTapa/2,alto:altoTapa,color:CONFIG.acabados.muroJardin});
   }
 }
 
@@ -277,7 +275,7 @@ function barandasRampaTrapezoidal(grupo,{sur,norte,anchoSur,anchoNorte}){
   for(const lado of [-1,1]){
     const punto=(t,extraY=0)=>new THREE.Vector3(
       THREE.MathUtils.lerp(sur.x+lado*(anchoSur/2-.22),norte.x+lado*(anchoNorte/2-.22),t),
-      THREE.MathUtils.lerp(sur.y,norte.y,t)+.08+extraY,
+      THREE.MathUtils.lerp(sur.y,norte.y,t)+extraY,
       THREE.MathUtils.lerp(sur.z,norte.z,t)
     );
     for(let i=0;i<=tramos;i++){
@@ -338,15 +336,14 @@ export function jardinContorno(grupo,puntos,altura=.38,espesorBorde=.5,colorBord
   const geometria=new THREE.ExtrudeGeometry(forma,{depth:altura-.13,bevelEnabled:false});
   geometria.rotateX(-Math.PI/2);
   const cesped=new THREE.MeshStandardMaterial({color:'#3a9676',roughness:1});
-  const contencion=new THREE.MeshStandardMaterial({color:'#aebbc4',roughness:.9});
-  const verde=new THREE.Mesh(geometria,altura>.5?[cesped,contencion]:cesped);
+  const verde=new THREE.Mesh(geometria,altura>.5?[cesped,materialBordeJardin]:cesped);
   verde.name='Jardín con base de contención';
   verde.position.y=.13; verde.receiveShadow=true;
   grupo.add(verde);
 }
 
 // Rampa con lados convergentes en planta y espesor continuo hasta el pavimento.
-function rampaTrapezoidal(grupo,{sur,norte,anchoSur,anchoNorte,barandas=true,color=pavimentoRampa,nombre='Rampa trapezoidal de concreto'}){
+function rampaTrapezoidal(grupo,{sur,norte,anchoSur,anchoNorte,barandas=true,muroDerecho=false,color=pavimentoRampa,nombre='Rampa trapezoidal de concreto'}){
   const esquinas=[
     [sur.x-anchoSur/2,sur.y,sur.z],[sur.x+anchoSur/2,sur.y,sur.z],
     [norte.x+anchoNorte/2,norte.y,norte.z],[norte.x-anchoNorte/2,norte.y,norte.z]
@@ -369,6 +366,24 @@ function rampaTrapezoidal(grupo,{sur,norte,anchoSur,anchoNorte,barandas=true,col
   rampa.name=nombre;
   rampa.castShadow=true; rampa.receiveShadow=true;
   grupo.add(rampa);
+  if(muroDerecho){
+    // La cara interior queda bajo el pasamanos y la exterior alcanza el pavimento lateral.
+    const puntos=[];
+    for(const [extremo,ancho] of [[sur,anchoSur],[norte,anchoNorte]]){
+      const bordeRampa=extremo.x+ancho/2;
+      for(const y of [.12,extremo.y+.82]){
+        puntos.push(bordeRampa-.42,y,extremo.z,bordeRampa+.35,y,extremo.z);
+      }
+    }
+    const pared=new THREE.BufferGeometry();
+    pared.setAttribute('position',new THREE.Float32BufferAttribute(puntos,3));
+    pared.setIndex([0,1,3,0,3,2, 5,4,6,5,6,7, 2,3,7,2,7,6,
+      4,5,1,4,1,0, 0,2,6,0,6,4, 1,5,7,1,7,3]);
+    const muro=new THREE.Mesh(pared.toNonIndexed(),materialBordeJardin);
+    muro.geometry.computeVertexNormals();
+    muro.name='Muro negro entre la rampa y la escalera exterior';
+    muro.castShadow=true;muro.receiveShadow=true;grupo.add(muro);
+  }
   // Bordes discretos que siguen la pendiente y el estrechamiento de cada lado.
   for(const lado of [-1,1]){
     const a=new THREE.Vector3(sur.x+lado*(anchoSur/2-.045),sur.y+.045,sur.z);
@@ -378,7 +393,10 @@ function rampaTrapezoidal(grupo,{sur,norte,anchoSur,anchoNorte,barandas=true,col
       ancho:.09,alto:.09,fondo:a.distanceTo(b),color:pavimentoRampa});
     borde.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),b.sub(a).normalize());
   }
-  if(barandas)barandasRampaTrapezoidal(grupo,{sur,norte,anchoSur,anchoNorte});
+  if(barandas){
+    grupo.userData.extremosRampa={sur,norte};
+    barandasRampaTrapezoidal(grupo,{sur,norte,anchoSur,anchoNorte});
+  }
 }
 
 function descansoMacizo(grupo,{x,z,ancho,fondo,altura}){
@@ -418,7 +436,7 @@ function crearAccesoLateral(grupo){
   const finJardinAdministracion=ingresoX-5.7;
   const jardinCroquis=(nombre,puntos,nivel=alto+.07,ladosAbiertos=[])=>{
     const g=new THREE.Group();g.name=nombre;g.userData.contorno=puntos;acceso.add(g);
-    jardinContorno(g,puntos,nivel,.6,'#33363b',ladosAbiertos);return g;
+    jardinContorno(g,puntos,nivel,.6,null,ladosAbiertos);return g;
   };
   // Los dos bordes interiores siguen el trazado marcado y delimitan la rampa.
   const anchoRampaCentral=3.2;
@@ -468,14 +486,17 @@ function crearAccesoLateral(grupo){
     }
     return superior-z;
   };
-  jardinContorno(franjaFrontal,contornoFranja,alto+.07,grosorFranja,'#08090b',[3]);
+  jardinContorno(franjaFrontal,contornoFranja,alto+.07,grosorFranja,null,[3]);
   // Soporte rectangular hacia Torre B, desde el muro hasta el frente del jardín.
   const baseColumnaExtremo=CONFIG.baseY+.01;
-  const alturaColumnaExtremo=CONFIG.baseY+CONFIG.altoPiso-baseColumnaExtremo;
-  const anchoColumnaExtremo=3.2,fondoColumnaExtremo=limiteJardinFrontal-34.6;
-  bloque(acceso,{x:finAmpliacion-anchoColumnaExtremo/2,z:(limiteJardinFrontal+34.6)/2,
-    y:baseColumnaExtremo+alturaColumnaExtremo/2,
-    ancho:anchoColumnaExtremo,alto:alturaColumnaExtremo,fondo:fondoColumnaExtremo,color:'#343a40'})
+  const biblioteca=AMBIENTES.B.find(ambiente=>ambiente.id==='b-biblioteca');
+  const caraAlineada=CONFIG.torres.B.x+(biblioteca.x+biblioteca.ancho/2)*CONFIG.torres.B.ancho/16;
+  const frenteB=CONFIG.fondoCampus/2,anchoColumnaExtremo=CONFIG.torres.B.x+CONFIG.torres.B.ancho/2-caraAlineada;
+  const grisColumna=new THREE.MeshStandardMaterial({color:'#40444c',roughness:.9});
+  const frenteColumna=frenteB-.45;
+  bloque(acceso,{x:caraAlineada+anchoColumnaExtremo/2,z:(frenteColumna+34.6)/2,
+    y:baseColumnaExtremo+CONFIG.altoPiso/2,ancho:anchoColumnaExtremo,
+    alto:CONFIG.altoPiso,fondo:frenteColumna-34.6,material:grisColumna})
     .name='Columna de esquina del jardín ampliado junto a Torre B';
   // El césped llega a la cara del muro, que cierra este lateral del jardín.
   const zMuroAdministracion=-19.6;
@@ -515,7 +536,7 @@ function crearAccesoLateral(grupo){
     [finJardinAdministracion,exteriorRampa(finJardinAdministracion)-.6],
     [finJardinAdministracion,exteriorRampa(finJardinAdministracion)+anchoRampaJardin],
     [inicioRampaJardin,exteriorRampa(inicioRampaJardin)+anchoRampaJardin]
-  ],alto+.07-1.25,.6,'#33363b',[1,2,3]);
+  ],alto+.07-1.25,.6,null,[1,2,3]);
   // Escalera en el rectángulo exterior junto al arranque del muro negro.
   // Cuatro peldaños que ascienden hacia la torre (-X).
   const topico=AMBIENTES.A.find(ambiente=>ambiente.id==='a-topico');
@@ -554,20 +575,21 @@ function crearAccesoLateral(grupo){
   bordeJardin(muroPatioTopico,[
     [fachada,zJambaTopico],[finEscaleraMuro,zFinMuro],
     [finEscaleraMuro,zFinMuro-.6],[fachada,zJambaTopico-.6]
-  ],nivelPlataformaExterior+.07,.5,'#33363b',[1,2,3]);
-  // Solo la cara que mira al césped (-Z) es blanca; la tapa conserva su acabado.
-  const blancoLateral=new THREE.MeshStandardMaterial({color:'#f4f4ef',roughness:.92});
-  muroPatioTopico.traverse(obj=>{
-    if(!obj.isMesh)return;
-    const geometria=obj.geometry,normales=geometria.attributes.normal;
-    const indices=geometria.index,total=indices?indices.count:normales.count;
-    obj.material=[obj.material,blancoLateral];
+  ],nivelPlataformaExterior+.07,.5,null,[1,2,3]);
+  const blancoJardin='#f4f4ef';
+  const caraBlanca=new THREE.MeshStandardMaterial({color:blancoJardin,roughness:.92});
+  for(const tramo of muroPatioTopico.children){
+    const geometria=tramo.geometry;
+    const normales=geometria.attributes.normal;
     geometria.clearGroups();
-    for(let i=0;i<total;i+=3){
-      const vertice=indices?indices.getX(i):i;
-      geometria.addGroup(i,3,normales.getZ(vertice)<-.99?1:0);
+    tramo.material=[tramo.material,caraBlanca];
+    for(let i=0;i<normales.count;i+=3){
+      const material=normales.getZ(i)<-.99?1:0;
+      const anterior=geometria.groups.at(-1);
+      if(anterior?.materialIndex===material)anterior.count+=3;
+      else geometria.addGroup(i,3,material);
     }
-  });
+  }
   // Se retira el tramo frente al ingreso; quedan dos conexiones y el acceso libre.
   // El extremo encaja con la cara exterior del cerramiento lateral izquierdo del Ingreso.
   const limiteMuroLateralIngreso=ingresoX-5.5;
@@ -627,7 +649,7 @@ function crearAccesoLateral(grupo){
   const inicioComunRampaEscalera=21.5;
   // Aprovecha el espacio entre jardines con una rampa de ancho uniforme.
   rampaTrapezoidal(rampaIzquierda,{sur:{x:69.1,z:inicioComunRampaEscalera,y:bajo},
-    norte:{x:65.35,z:norte,y:nivelLlegadaEscaleras},anchoSur:2.9,anchoNorte:2.9});
+    norte:{x:65.35,z:norte,y:nivelLlegadaEscaleras},anchoSur:2.9,anchoNorte:2.9,muroDerecho:true});
   // A su derecha se conserva la llegada con escalones junto al jardín en L.
   const extensionPasadizo=1.5;
   const separacionEscaleraRampa=.5;
@@ -680,15 +702,15 @@ function crearAccesoLateral(grupo){
     [fachada,bordePosteriorA],
     [bordeIzquierdoA,bordePosteriorA]
   ],()=>nivelExplanada);
-  // Jardinera blanca en el contorno marcado, entre Tópico y la escalera.
-  const jardinBlancoTopico=new THREE.Group();
-  jardinBlancoTopico.name='Jardinera blanca con césped junto al Tópico';
-  acceso.add(jardinBlancoTopico);
+  // Jardinera en el contorno marcado, entre Tópico y la escalera.
+  const jardinTopico=new THREE.Group();
+  jardinTopico.name='Jardinera con césped junto al Tópico';
+  acceso.add(jardinTopico);
   const lateralExteriorTopico=CONFIG.torres.A.z+topico.z-topico.fondo/2-.65;
   const finJardinExtendido=caraExteriorAula;
   const esquinaTopico=CONFIG.torres.A.x+(topico.x-topico.ancho/2)*CONFIG.torres.A.ancho/16;
   const frenteCercoTopico=CONFIG.torres.A.z+topico.z-topico.fondo/2-.12;
-  jardinContorno(jardinBlancoTopico,[
+  jardinContorno(jardinTopico,[
     [finJardinExtendido,frenteCercoTopico],
     [esquinaTopico,frenteCercoTopico],
     [esquinaTopico,lateralExteriorTopico],
@@ -697,31 +719,31 @@ function crearAccesoLateral(grupo){
     [finEscaleraMuro,zJambaTopico-.5],
     [finEscaleraMuro-.8,-35.8],
     [finJardinExtendido,-35.8]
-  ],nivelExplanada+.15,.35,'#f4f4ef',[0,1,2,3,4]);
+  ],nivelExplanada+.15,.35,blancoJardin,[0,1,2,3,4]);
   const coronacionJardinExtendido=3.03;
   // Relleno elevado dentro de la sección cerrada por los tres muros altos.
   const nivelCespedElevado=coronacionJardinExtendido-.15;
   const inicioCesped=finJardinExtendido+.35,finCesped=esquinaTopico-.175;
   const baseRellenoCesped=nivelExplanada+.15;
-  bloque(jardinBlancoTopico,{x:(inicioCesped+finCesped)/2,
+  bloque(jardinTopico,{x:(inicioCesped+finCesped)/2,
     z:(frenteCercoTopico-35.45)/2,y:(baseRellenoCesped+nivelCespedElevado)/2,
     ancho:finCesped-inicioCesped,alto:nivelCespedElevado-baseRellenoCesped,
     fondo:frenteCercoTopico+35.45,color:'#3a9676'})
-    .name='Césped elevado dentro de los muros blancos altos';
+    .name='Césped elevado dentro de los muros altos';
   const coronacionBordeAnterior=nivelExplanada+.8;
   const alturaAdicional=coronacionJardinExtendido-coronacionBordeAnterior;
   const yAmpliacion=(coronacionBordeAnterior+coronacionJardinExtendido)/2;
-  bloque(jardinBlancoTopico,{x:(finJardinExtendido+esquinaTopico)/2,z:-35.8+.175,
+  bloque(jardinTopico,{x:(finJardinExtendido+esquinaTopico)/2,z:-35.8+.175,
     y:yAmpliacion,ancho:esquinaTopico-finJardinExtendido,alto:alturaAdicional,
-    fondo:.35,color:'#f4f4ef'}).name='Elevación del muro exterior del jardín ampliado';
-  bloque(jardinBlancoTopico,{x:finJardinExtendido+.175,z:(frenteCercoTopico-35.45)/2,
+    fondo:.35,color:blancoJardin}).name='Elevación del muro exterior del jardín ampliado';
+  bloque(jardinTopico,{x:finJardinExtendido+.175,z:(frenteCercoTopico-35.45)/2,
     y:yAmpliacion,ancho:.35,alto:alturaAdicional,fondo:frenteCercoTopico+35.45,
-    color:'#f4f4ef'}).name='Elevación del extremo del jardín ampliado';
-  // Borde transversal señalado, unido al cerco y al borde exterior blanco.
-  bloque(jardinBlancoTopico,{x:esquinaTopico,z:(frenteCercoTopico-35.8)/2,
+    color:blancoJardin}).name='Elevación del extremo del jardín ampliado';
+  // Borde transversal señalado, unido al cerco y al borde exterior.
+  bloque(jardinTopico,{x:esquinaTopico,z:(frenteCercoTopico-35.8)/2,
     y:(nivelExplanada+coronacionJardinExtendido)/2,ancho:.35,
     alto:coronacionJardinExtendido-nivelExplanada,fondo:frenteCercoTopico+35.8,
-    color:'#f4f4ef'}).name='Borde blanco transversal del jardín junto al Tópico';
+    color:blancoJardin}).name='Borde transversal del jardín junto al Tópico';
   // Los conjuntos se desplazan completos para conservar peldaños, bordes
   // y las uniones de la rampa con su plataforma elevada.
   const elementosExplanada=[rampaJardin,muroRampa,plataformaExterior,muroPatioTopico,
@@ -753,9 +775,9 @@ function crearAccesoLateral(grupo){
     const [ax,az]=trazadoMuroNegro[i-1],[bx,bz]=trazadoMuroNegro[i];
     const largo=Math.hypot(bx-ax,bz-az),rotacion=-Math.atan2(bz-az,bx-ax);
     bloque(muroNegro,{x:(ax+bx)/2,z:(az+bz)/2,y:(.12+1.65)/2,
-      ancho:largo+.04,alto:1.65-.12,fondo:.38,rotacion,color:'#33363b'});
+      ancho:largo+.04,alto:1.65-.12,fondo:.38,rotacion,color:CONFIG.acabados.muroJardin});
     bloque(muroNegro,{x:(ax+bx)/2,z:(az+bz)/2,y:1.7,
-      ancho:largo+.04,alto:.1,fondo:.38,rotacion,color:'#33363b'});
+      ancho:largo+.04,alto:.1,fondo:.38,rotacion,color:CONFIG.acabados.muroJardin});
   }
   // Grava pequeña en el recinto lateral, sin cubrir la plataforma del edificio.
   const puntosGrava=[];
@@ -904,7 +926,7 @@ function crearPerimetro(grupo){
   let inicio=-x;
   for(const torre of Object.values(CONFIG.torres).sort((a,b)=>a.x-b.x)){
     const recorte=torre.id==='A'?recorteFrontalA:torre.id==='B'?recorteFrontalB:0;
-    const extension=torre.id==='A'?extensionOesteA:0;
+    const extension=torre.id==='A'?anchoPasilloOesteA:0;
     trazarMuroPerimetral(inicio,z,torre.x-torre.ancho/2+recorte-extension,z);
     inicio=torre.x+torre.ancho/2;
   }
@@ -977,19 +999,38 @@ function unirTorresAlMuro(grupo){
         const base=.08,alto=CONFIG.baseY+CONFIG.altoPiso-base,espesor=torre.id==='A'?espesorMuroFrontalA:.45;
         const recorteOeste=torre.id==='A'?recorteFrontalA:torre.id==='B'?recorteFrontalB:0;
         const anchoFrente=torre.ancho-recorteOeste,centroFrente=torre.x+recorteOeste/2;
-        const extensionOeste=torre.id==='A'?extensionOesteA:0;
+        const extensionOeste=torre.id==='A'?anchoPasilloOesteA:0;
         const anchoPared=anchoFrente+extensionOeste;
-        // El frente de A llega hasta la coronación de A-704.
-        const altoPared=torre.id==='A'?alto+CONFIG.alturaSegundoPisoB+.085+5*entrepisoA:alto;
-        bloque(grupo,{x:centroFrente-extensionOeste/2,y:base+altoPared/2,z:muro,
-          ancho:anchoPared,alto:altoPared,fondo:espesor,material:materialFrontal})
+        // El frente de A llega hasta la coronación del undécimo piso.
+        const altoPared=torre.id==='A'?alto+CONFIG.alturaSegundoPisoB+.085+9*entrepisoA:alto;
+        const esFrenteA=torre.id==='A';
+        const altoContinuo=esFrenteA?altoPared-anchoPared*.13:altoPared;
+        const centroPared=centroFrente-extensionOeste/2;
+        bloque(grupo,{x:centroPared,y:base+altoContinuo/2,z:torre.id==='B'?muro-espesor/2:muro,
+          ancho:anchoPared,alto:altoContinuo,fondo:espesor,material:materialFrontal})
           .name=`Pared frontal delgada - Torre ${torre.id}`;
+        if(esFrenteA){
+          const izquierda=centroPared-anchoPared/2;
+          const vuelo=.80/CONFIG.escalaLongitudinalCampus;
+          for(const [desde,hasta,altura,nombre] of [[0,.28,.13,'izquierdo'],[.40,1,.13+desnivelRemateFrontalA,'derecho']]){
+            const altoRemate=anchoPared*altura;
+            const paño={x:izquierda+anchoPared*(desde+hasta)/2,ancho:anchoPared*(hasta-desde),material:materialFrontal};
+            bloque(grupo,{...paño,y:base+altoContinuo+altoRemate/2,z:muro,alto:altoRemate,fondo:espesor})
+              .name='Remate '+nombre+' de la pared frontal de Torre A';
+            const altoPaño=altoContinuo+altoRemate;
+            bloque(grupo,{...paño,y:base+altoPaño/2,z:muro+(espesor+vuelo)/2,alto:altoPaño,fondo:vuelo})
+              .name='Paño saliente '+nombre+' de la fachada frontal de Torre A';
+          }
+        }
         if(torre.id==='A'||torre.id==='B'){
-          const largo=1.2,baseColumnas=CONFIG.baseY+.08,superior=base+alto;
+          const largo=1.2,baseColumnas=CONFIG.baseY+.08,superior=base+alto+(torre.id==='B'?.01:0);
           for(const ladoColumna of (torre.id==='A'?[-1,1]:[-1])){
             const grosorColumna=torre.id==='A'&&ladoColumna===-1?.72:1.05;
-            const retiroColumna=torre.id==='A'?grosorColumna/2:1.3;
-            const ejeColumna=torre.id==='A'&&ladoColumna===1
+            const retiroColumna=grosorColumna/2;
+            // La cara oeste del soporte de B coincide con el canto de la losa del segundo piso.
+            const ejeColumna=torre.id==='B'
+              ?torre.x-AMBIENTES.B.find(a=>a.id==='b-elevadores').ancho*torre.ancho/32-.15+grosorColumna/2
+              :ladoColumna===1
               ?torre.x+esteLosaA-grosorColumna/2
               :centroFrente+ladoColumna*(anchoFrente/2-retiroColumna);
             bloque(grupo,{
@@ -1122,10 +1163,14 @@ export function crearExteriores(escena){
   const jardinLateralB=new THREE.Group();
   jardinLateralB.name='Jardín trapezoidal entre Tópico y Torre B';
   extras.add(jardinLateralB);
-  const caraMuroB=caraExteriorAula;
+  const fachadaBiblioteca=CONFIG.torres.B.x+CONFIG.torres.B.ancho/2;
+  const ejeVentanal=fachadaBiblioteca-(.166+.025/2);
+  const encuentroPuente=CONFIG.torres.A.z+topicoA.z+topicoA.fondo/2+.2;
   jardinContorno(jardinLateralB,[
-    [caraMuroB,-33.22],[16.65,-33.22],[17.15,-14.6],[caraMuroB,-14.6]
-  ],nivelTorres+.285,.35,'#33363b',[3]);
+    [caraExteriorAula,-33.22],[16.65,-33.22],[17.15,-14.6],[ejeVentanal,-14.6],
+    [ejeVentanal,-21],[fachadaBiblioteca,-21],[fachadaBiblioteca,encuentroPuente],
+    [caraExteriorAula,encuentroPuente]
+  ],nivelTorres+.285,.35,null,[3,4,5,6,7]);
   // Extremos señalados en rojo: desde -8.9 hasta la esquina frontal de la sala.
   const salaConferencias=AMBIENTES.A.find(a=>a.id==='a-conferencias');
   const inicioJardinSala=-8.9;

@@ -5,6 +5,8 @@ import {paredConPuerta} from './geometria.js';
 import {zTorreC} from './franja-campus.js';
 import {aplicarPiedraPisos} from './piedra-piso.js';
 import {mobiliarioC} from './mobiliario-c.js';
+import {crearEsquinaPasadizo} from './esquina-pasadizo.js';
+import {ajustarPlantaUnoC} from './planta-uno-c.js';
 
 // Coordenadas locales del primer piso. El eje X une los dos patios en el video del pasadizo.
 const suelo=CONFIG.baseY+.091;
@@ -108,7 +110,7 @@ function carro(g,x,z,bandejas=true){
     else for(const lado of [-1,1])caja(c,'Guía para bandeja',lado*.351,y,0,.071,.026,.57,acero);
   }
 }
-const cristal=new T.MeshStandardMaterial({color:'#c5dcda',transparent:true,opacity:.22,roughness:.14,metalness:.13,depthWrite:false});
+const cristal=new T.MeshStandardMaterial({color:'#99aeaa',transparent:true,opacity:.32,roughness:.13,metalness:.24,depthWrite:false});
 const satin=new T.MeshStandardMaterial({color:'#d4dedb',transparent:true,opacity:.68,roughness:.56,depthWrite:false});
 function hojasDobles(marco,vano,alto,zCampus,abreHacia,acristalada,apertura=Math.PI/2){
   for(const lado of [-1,1]){
@@ -139,7 +141,7 @@ function hojasDobles(marco,vano,alto,zCampus,abreHacia,acristalada,apertura=Math
 }
 export function mamparaComedor(g,nombre,x,y,z,largo,alto,abreHacia,offsetZ=0,vano=3.05,altoPuerta=2.85){
   const f=grupo(g,nombre,x,y,z);
-  hojasDobles(f,vano,altoPuerta,z+offsetZ,abreHacia,true,abreHacia>0?Math.PI*.943:Math.PI/2);
+  hojasDobles(f,vano,altoPuerta,z+offsetZ,abreHacia,true,Math.PI/2);
   caja(f,'Montante superior de vidrio',0,(alto+altoPuerta)/2,0,.048,alto-altoPuerta-.045,vano,cristal);
   const vanos=Math.ceil((largo-vano)/2/2.25),paso=(largo-vano)/2/vanos;
   for(const lado of [-1,1])for(let i=0;i<vanos;i++){
@@ -154,9 +156,13 @@ export function mamparaComedor(g,nombre,x,y,z,largo,alto,abreHacia,offsetZ=0,van
 }
 function frenteVidrio(g){
   const {z,ancho,alto}=ENTRADA_CAFETERIA;
-  mamparaComedor(g,'Entrada de cafetería desde el patio interior',8.6,0,z,20,3.5,1,CONFIG.torres.C.z,ancho,alto);
-  for(let i=0;i<24;i++)caja(g,'Revestimiento sobre los ventanales',8.6,3.75,12+(i+.5)*20/24,.19,.48,20/24-.014,
-    ['#77787b','#e6e4db','#bcbeb9','#626468','#e1dfd8'][i%5]);
+  mamparaComedor(g,'Entrada de cafetería desde el patio interior',8.6,0,z,20,3.22,1,CONFIG.torres.C.z,ancho,alto);
+  // El revestimiento del video continúa por encima del rótulo y tiene juntas escalonadas.
+  for(let i=0;i<28;i++){
+    const corte=[3.69,4.01,3.48,4.32][i%4];
+    for(const [a,b,tono] of [[3.27,corte,i],[corte,4.34,i+2]])if(b-a>.02)caja(g,'Revestimiento sobre los ventanales',8.6,(a+b)/2,12+(i+.5)*20/28,.19,b-a-.014,20/28-.014,
+      ['#777b7b','#dcdcd0','#a0a4a2','#51565b','#e4e2d6','#888b88'][tono%6]);
+  }
   const contorno=new T.ShapePath();
   for(const trazo of letrasCafeteria){
     contorno.moveTo(trazo[0],trazo[1]);
@@ -165,7 +171,7 @@ function frenteVidrio(g){
   }
   const letras=new T.ExtrudeGeometry(contorno.toShapes(false),{depth:.095,bevelEnabled:false});
   const titulo=new T.Mesh(letras,[material('#fff9e9'),material('#575756')]);
-  titulo.name='Cafetería · letras en relieve';titulo.position.set(8.716,3.76,z);titulo.rotation.y=Math.PI/2;
+  titulo.name='Cafetería · letras en relieve';titulo.position.set(8.716,3.54,z);titulo.rotation.y=Math.PI/2;
   titulo.scale.set(.58,.39,.65);titulo.castShadow=true;g.add(titulo);
   const atril=grupo(g,'Pizarra de menú',8.25,0,z-ancho/2-.70);atril.rotation.y=Math.PI/2;
   for(const dx of [-.38,.38])for(const d of [-1,1])caja(atril,'Pata de madera',dx,.53,d*.16,.055,1.07,.065,'#926848').rotation.x=-d*.2;
@@ -183,7 +189,7 @@ function frenteVidrio(g){
   const pintura=new T.RingGeometry(1.87,1.94,54,1,-Math.PI*.43,Math.PI*.86);
   pintura.rotateX(-Math.PI/2);
   const arco=new T.Mesh(pintura,material('#d9ad44'));arco.name='Arco amarillo frente a la cafetería';
-  arco.position.set(9.46,-.071,z);arco.scale.z=1/CONFIG.escalaLongitudinalCampus;
+  arco.position.set(9.46,.018,z);arco.scale.z=1/CONFIG.escalaLongitudinalCampus;
   arco.userData.sinColision=true;g.add(arco);
 }
 function techo(g,n,x,z,a,f,color){
@@ -276,17 +282,20 @@ function cafeteria(g){
   return techoCafe;
 }
 function paneles(g,x,desde,hasta,huecos){
-  const colores=['#898b8c','#e0dfd7','#636468','#b5b6b2','#f0eee5','#76767a'];
-  const secuencias=[.78,.5,1.05,.71,.64];let indice=0;
+  const colores=['#91938e','#d9d9ca','#555b5e','#a7aca7','#e3e1d2','#727777'];
+  const secuencias=[.60,.46,.78,.56,.43,.67,.52,.74];let indice=0;
   const limites=[desde,...huecos.flat(),hasta];
   for(let i=0;i<limites.length;i+=2){
     let borde=limites[i];
     if(x>0)caja(g,'Zócalo granate del patio',x+.052,.105,(borde+limites[i+1])/2,.073,.21,limites[i+1]-borde,'#593e40');
     while(borde<limites[i+1]-.005){
-      const ancho=Math.min(secuencias[indice%5],limites[i+1]-borde);
-      const corte=[1.06,2.65,1.84,3.2][indice%4];
-      for(const [inferior,superior,tono] of [[0,corte,indice],[corte,3.92,indice+3]])
-        caja(g,'Panel de fachada',x,(inferior+superior)/2,borde+ancho/2,.15,superior-inferior-.014,Math.max(.006,ancho-.013),colores[tono%6]);
+      const ancho=Math.min(secuencias[indice%8],limites[i+1]-borde);
+      const cortes=[[0,2.50,3.92],[0,1.08,3.04,3.92],[0,3.92],[0,1.87,3.92],[0,.72,2.61,3.92]][indice%5];
+      for(let j=0;j<cortes.length-1;j++){
+        const inferior=cortes[j],superior=cortes[j+1];
+        const paleta=x>0&&borde<-21.7?['#747276','#e1ddd3','#535158','#a29e9f','#d3cec4','#828086']:colores;
+        caja(g,'Panel vertical de fachada · video 25 noviembre',x,(inferior+superior)/2,borde+ancho/2,.15,superior-inferior-.013,Math.max(.006,ancho-.012),paleta[(indice+j*3)%6]);
+      }
       borde+=ancho;indice++;
     }
   }
@@ -541,14 +550,7 @@ export function crearInteriorC(piso){
   paneles(g,-10.47,-31,14,[[-24.3,-21.7],[-12.5,-9.1],[4.65,7]]);
   paneles(g,8.6,-26.45,12,[[-24.3,-21.7],[-13.15,-10.65],[4.65,7]]);
   // El tramo de hormigón y la hoja gris cierran el extremo del patio al lado del pasadizo.
-  const extremo=paredConPuerta(g,{x:8.6,z:-28.725,largo:4.55,baseY:0,alto:3.92,rotacion:Math.PI/2,
-    anchoPuerta:1.46,altoPuerta:2.41,colorMuro:'#858580',colorMarco:'#747875',colorPuerta:'#485157',
-    interactiva:true,manijaPalanca:true});
-  const gris=extremo.children.find(o=>o.userData.puertaInteractiva);
-  gris.name='Puerta gris de servicio al patio';
-  gris.scale.x=Math.abs(zTorreC(-27.725+.73)-zTorreC(-27.725-.73))/1.46;
-  letrero(gris,'SERVICIO',.97,1.85,.061,.33,.25,0,'#284578');
-  letrero(gris,'ACCESO\nRESTRINGIDO',.53,1.85,.061,.31,.25,0,'#ac4852');
+  crearEsquinaPasadizo(g,{caja,letrero});
   for(const [z,y,ancho,alto] of [[-25.16,.45,.65,.54],[-25.06,3.28,.67,.44]]){
     caja(g,'Marco de rejilla del extremo',8.708,y,z,.09,alto,ancho,'#575955');
     for(let i=1;i<=7;i++)caja(g,'Lama de extracción',8.764,y-alto/2+i*alto/8,z,.045,.018,ancho-.065,'#a1a39c');
@@ -573,10 +575,62 @@ export function crearInteriorC(piso){
     caja(g,'Mirilla',-10.78,1.29,z,.016,.46,.28,'#423b3c');
     letrero(g,'EXTINTOR',-10.56,1.94,z,.44,.15,-Math.PI/2,'#a92f39');
   }
-  const techos=[cafeteria(g),cocina(g),pasadizos(g),g.getObjectByName('Cielo de servicios higiénicos')];
+  const techos=[cafeteria(g),cocina(g),pasadizos(g)];
   cerrarExtremos(g);
+  techos.push(ajustarPlantaUnoC(g).cielo);
   for(const t of techos)t.visible=false;
   g.userData.techosInteriores=techos.map(t=>t.name);
   return g;
 }
 
+export function crearUrinariosB(padre,izq,der,y,zPared,cantidad=3,giro=Math.PI){
+  const fila=grupo(padre,'Urinarios del baño de hombres · B2',(izq+der)/2,y,zPared);
+  fila.rotation.y=giro;
+  const paso=(der-izq)/cantidad;
+  const porcelana=new T.MeshStandardMaterial({color:'#f7f6f1',roughness:.22,side:T.DoubleSide});
+  // Perfil hueco desde el desagüe hasta el labio y el reverso de la loza.
+  const perfil=[[.025,.02],[.09,.04],[.16,.10],[.197,.19],[.208,.205],
+    [.219,.197],[.22,.17],[.19,.045],[.12,-.075],[.055,-.10],[0,-.10]];
+  const taza=new T.LatheGeometry(perfil.map(([r,h])=>new T.Vector2(r,h)),48);
+  for(let i=0;i<cantidad;i++){
+    const urinario=grupo(fila,'Urinario mural '+(i+1),(i+.5-cantidad/2)*paso,0,0);
+    const cuenco=new T.Mesh(taza,porcelana);
+    cuenco.position.set(0,.68,.20);cuenco.scale.set(1,1.54,1.04);cuenco.rotation.x=.67;
+    cuenco.castShadow=true;urinario.add(cuenco);
+    const desague=disco(cuenco,'Desagüe',0,.025,0,.026,.008,'#899596');
+    desague.receiveShadow=true;
+    caja(urinario,'Anclaje de porcelana',0,.76,.067,.22,.30,.134,'#f7f6f1');
+    disco(urinario,'Tubo de descarga',0,1.10,.065,.018,.36,acero);
+    caja(urinario,'Válvula de descarga',0,1.28,.06,.095,.095,.12,acero);
+  }
+  for(let i=1;i<cantidad;i++){
+    const x=(i-cantidad/2)*paso;
+    caja(fila,'Separador de madera pintada de azul',x,1.10,.25,.045,1.14,.50,'#233c83');
+  }
+}
+
+export const profundidadCabinaB=1.5;
+export function crearCabinasHombresB(padre,xFondo,y,zInicio,zFin){
+  const fila=grupo(padre,'Cabinas del baño de hombres · B2',xFondo,y,zInicio);
+  fila.rotation.y=-Math.PI/2;
+  const cantidad=5,paso=(zFin-zInicio)/cantidad,profundidad=profundidadCabinaB;
+  const azulPanel='#233c83',azulPuerta='#19377e';
+  const anchoPuerta=Math.min(.86,paso-.18);
+  for(let i=0;i<=cantidad;i++){
+    caja(fila,'División azul de cabina',i*paso,1.09,profundidad/2,.05,1.98,profundidad,azulPanel);
+    caja(fila,'Poste frontal',i*paso,1.18,profundidad,.055,2.36,.055,azulPanel);
+  }
+  caja(fila,'Travesaño superior',cantidad*paso/2,2.34,profundidad,cantidad*paso+.055,.065,.065,azulPanel);
+  for(let i=0;i<cantidad;i++){
+    const centro=(i+.5)*paso;
+    equipar.inodoro(fila,centro,.33);
+    const fijo=(paso-anchoPuerta)/2;
+    for(const lado of [-1,1]){
+      caja(fila,'Frente fijo azul',centro+lado*(paso-fijo)/2,1.09,profundidad,fijo,1.98,.045,azulPanel);
+    }
+    const hoja=grupo(fila,'Puerta azul de cabina '+(i+1),centro-anchoPuerta/2,0,profundidad);
+    Object.assign(hoja.userData,{puerta:true,puertaInteractiva:true,abierta:false,anguloAbierto:Math.PI/2,colisionDinamica:true});
+    caja(hoja,'Hoja de cabina',anchoPuerta/2,1.08,0,anchoPuerta-.018,1.95,.045,azulPuerta);
+    for(const cara of [-1,1])caja(hoja,'Pestillo metálico',anchoPuerta-.09,1.04,cara*.035,.07,.05,.032,acero);
+  }
+}

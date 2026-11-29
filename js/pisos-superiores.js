@@ -71,11 +71,17 @@ export function crearPisosSuperiores(escena) {
     const letrero=new THREE.Sprite(material);letrero.name=texto;letrero.position.set(x,y,mapearZ(z));letrero.scale.set(ancho,alto,1);padre.add(letrero);return letrero;
   }
   function construir(numero) {
-    const es11=numero===11, jardines=numero>=8&&!es11;
+    const es11=numero===11;
+    // El octavo nivel es una copia directa del séptimo, colocada en la
+    // siguiente cota. Los niveles 9 y 10 conservan el tratamiento especial
+    // de aulas con acabados de madera y patios abiertos.
+    const duplicadoPiso7=numero===8;
+    const jardines=numero>=9&&!es11;
     const nivel=new THREE.Group();nivel.name=`Piso ${numero} · ${es11?'Equipos y aulas':'Aulas y patios abiertos'}`;
     nivel.position.y=CONFIG.baseY+.085+(numero-1)*CONFIG.altoPiso;
     nivel.userData={numero,tipo:es11?'equipos':jardines?'aulas-madera':'aulas-mesas',sinColision:true,
       torres:es11?['A','B']:['A','B','C'],ambientes:[],patios:[],banos:[],equipos:es11?16:0,
+      duplicadoDe:duplicadoPiso7?7:null,
       referencia:'Croquis del usuario · 16/11/2026',medidas:'Aproximadas sobre CONFIG',
       nucleo:{x:centroBase.x,z:centroBase.z,ancho:anchoBase,fondo:fondoBase,filas:[{cantidad:2,z:zFilaDos},{cantidad:4,z:zFilaCuatro}]}};
     const lotes=new Map(),tmp=new THREE.Object3D();let categoriaContexto=null;
@@ -273,16 +279,16 @@ export function crearPisosSuperiores(escena) {
     }
 
     // La orientación coincide con CONFIG: A a +X, C a -X. Desde -Z se leen A/B/C.
-    const ax=30.6,aw=10.7,cx=-30.43,cw=13.2;
+    const ax=30.6,aw=10.7;
     const frente=-33.5,fondo=32.5;
     categoriaContexto='corredor';
     // Corredores longitudinales. En el 11 no se crea ninguna superficie en C.
     superficie(22.65,-.5,4.3,66);superficie(8.85,-.5,4.3,66);
-    if(!es11) {superficie(-22.1,-.5,4.1,66);superficie(-8.85,-.5,4.3,66);}
+    if(!es11) superficie(-8.85,-.5,4.3,66);
     else baranda(-anchoBase/2,-.5,.14,66,'z');
     // Pasos transversales de frente y fondo; la conexión central se omite en el
     // vacío A–B del 11, exactamente como en la referencia de equipos.
-    const limiteIzq=es11?-anchoBase/2:-37.03,limiteDer=36.1;
+    const limiteIzq=es11?-anchoBase/2:-20.05,limiteDer=36.1;
     superficie((limiteIzq+limiteDer)/2,frente,limiteDer-limiteIzq,4.2);
     if(!es11) {
       // Travesaños solo entre corredores: no se superponen a los suelos de aulas.
@@ -292,10 +298,8 @@ export function crearPisosSuperiores(escena) {
     categoriaContexto=null;
     if(!es11) {
       const separacion=62/5;
-      // En los cortes del 5 al 7 ya se ve la planta detallada de Torre A.
-      if(numero>7)for(let i=0;i<5;i++)aula('A',i+1,ax,-30+(i+.5)*separacion,aw,separacion,-1,4,3);
-      const sepC=62/4;
-      for(let i=0;i<4;i++)aula('C',i+1,cx,-30+(i+.5)*sepC,cw,sepC,1,5,4);
+      // En los cortes del 5 al 8 ya se ve la planta detallada de Torre A.
+      if(numero>8)for(let i=0;i<5;i++)aula('A',i+1,ax,-30+(i+.5)*separacion,aw,separacion,-1,4,3);
       for(const [id,x,anchoPatio] of [['AB',15.75,9.5],['BC',-15.525,9.05]]) {
         patio(`${id}-posterior`,x,18.15,anchoPatio,25.7);
         patio(`${id}-frontal`,x,-14.15,anchoPatio,30.2);
@@ -335,7 +339,7 @@ export function crearPisosSuperiores(escena) {
     for(const [inicio,fin] of [[limiteIzq,-7.15],[-1.0,1.0],[7.15,limiteDer]])
       if(fin>inicio)baranda((inicio+fin)/2,frente-2.1,fin-inicio,.14,'x');
     categoriaContexto=null;
-    for(const [nombre,x] of [['A',ax],['B',0],...(!es11?[['C',cx]]:[])])
+    for(const [nombre,x] of [['A',ax],['B',0]])
       etiqueta(nivel,`TORRE ${nombre}`,x,3.2,34.2,8.0,1.1,'#334e5b');
     for(const [x,texto] of [[16.55,jardines?'RESPETA LAS NORMAS':'PATIO · USO COMÚN'],[-16.3,'TRABAJA EN EQUIPO']]) {
       if(es11)continue;
@@ -417,6 +421,9 @@ export function crearPisosSuperiores(escena) {
             const partes=recortar({xmin:posicion.x-escala.x/2,xmax:posicion.x+escala.x/2,
               zmin:posicion.z-escala.z/2,zmax:posicion.z+escala.z/2});
             for(const p of partes) {
+              // El paso elevado al oeste de B lo construye el puente transitable de cada nivel.
+              p.xmin=Math.max(p.xmin,CONFIG.torres.B.x-CONFIG.torres.B.ancho*.43);
+              if(p.xmax<=p.xmin)continue;
               temporal.position.set((p.xmin+p.xmax)/2,posicion.y,(p.zmin+p.zmax)/2);
               temporal.quaternion.identity();temporal.scale.set(p.xmax-p.xmin,escala.y,p.zmax-p.zmin);temporal.updateMatrix();
               agregar(cubo,material,temporal.matrix);

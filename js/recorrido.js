@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import {ubicacionCampus} from './ajuste-estudio.js';
 import { CONFIG } from './config.js';
+import { cotaPiso,PISOS_ELEVADOR } from './elevadores.js';
 import { crearPersonaje } from './personaje.js';
 import { crearNavegacion } from './navegacion.js';
 
-export function crearRecorrido({escena,campus=escena,camara,controles,canvas,visor,etiquetas,suelo,extras,perimetro,capaEtiquetas,elevadores,jardines={puntoInicio:null}}){
+export function crearRecorrido({escena,campus=escena,camara,controles,canvas,visor,etiquetas,suelo,extras,perimetro,capaEtiquetas,elevadores,pisosC,jardines={puntoInicio:null}}){
   const navegacion=crearNavegacion(escena);
   const avatar=crearPersonaje();escena.add(avatar.grupo);avatar.grupo.visible=false;
   avatar.grupo.userData.sinColision=true;
@@ -56,10 +57,11 @@ export function crearRecorrido({escena,campus=escena,camara,controles,canvas,vis
     activo=valor;limpiar();
     const capas=[['toggle-muros',perimetro],['toggle-exteriores',extras],['toggle-etiquetas',capaEtiquetas]];
     if(activo){
-      guardado={pos:camara.position.clone(),target:controles.target.clone(),
+      guardado={pos:camara.position.clone(),target:controles.target.clone(),torreCVisible:pisosC?.grupo.visible,
         ayuda:ayuda.textContent,chip:chip.textContent,etiquetasDisplay:etiquetas.domElement.style.display,
         capas:capas.map(([id,g])=>({visible:g.visible,checked:document.getElementById(id).checked}))};
       controles.enabled=false;avatar.grupo.visible=true;suelo.visible=true;
+      if(pisosC){pisosC.mostrar();navegacion.refrescar();}
       capas.forEach(([id,g],i)=>{const input=document.getElementById(id);input.disabled=true;input.checked=i!==2;g.visible=i!==2;});
       // Oculta todas las etiquetas, incluida la del acceso exterior.
       etiquetas.domElement.style.display='none';
@@ -69,6 +71,7 @@ export function crearRecorrido({escena,campus=escena,camara,controles,canvas,vis
     }else{
       reiniciarPosicion();panelElevador.hidden=true;usarElevador.hidden=true;visor.classList.remove('en-elevador');
       avatar.grupo.visible=false;controles.enabled=true;
+      if(pisosC)pisosC.grupo.visible=guardado.torreCVisible;
       camara.position.copy(guardado.pos);controles.target.copy(guardado.target);controles.update();
       capas.forEach(([id,g],i)=>{const input=document.getElementById(id);input.disabled=false;input.checked=guardado.capas[i].checked;g.visible=guardado.capas[i].visible;});
       etiquetas.domElement.style.display=guardado.etiquetasDisplay;ayuda.textContent=guardado.ayuda;chip.textContent=guardado.chip;
@@ -141,7 +144,12 @@ export function crearRecorrido({escena,campus=escena,camara,controles,canvas,vis
     panelElevador.hidden=!activo||!elevadores.bloqueado;
     visor.classList.toggle('en-elevador',!panelElevador.hidden);
     if(!panelElevador.hidden){
-      const numero=elevadores.fase==='viajando'?Math.round((elevadores.cotaActual-CONFIG.baseY-.085)/CONFIG.altoPiso)+1:elevadores.piso;
+      let numero=elevadores.piso;
+      if(elevadores.fase==='viajando'){
+        for(let n=1;n<=PISOS_ELEVADOR;n++){
+          if(Math.abs(elevadores.cotaActual-cotaPiso(n))<Math.abs(elevadores.cotaActual-cotaPiso(numero)))numero=n;
+        }
+      }
       pisoElevador.textContent=`Elevador ${elevadores.seleccionado} · Piso ${numero}`;
       estadoElevador.textContent=elevadores.fase==='viajando'?`Viajando al piso ${elevadores.destino}…`:mensajes[elevadores.fase];
       salirElevador.textContent=`Salir al piso ${elevadores.piso}`;salirElevador.disabled=elevadores.fase!=='dentro';

@@ -18,8 +18,7 @@ export function crearJardinesDescanso({escena,extras,patios}) {
   const base=new THREE.BoxGeometry(1,1,1);
   const materiales={
     piedra:new THREE.MeshStandardMaterial({color:CONFIG.acabados.piso,roughness:.88}),
-    borde:new THREE.MeshStandardMaterial({color:'#292c30',roughness:.92}),
-    tapa:new THREE.MeshStandardMaterial({color:'#45494f',roughness:.86}),
+    borde:new THREE.MeshStandardMaterial({color:CONFIG.acabados.muroJardin,roughness:.9}),
     cesped:new THREE.MeshStandardMaterial({color:'#3a9676',roughness:1}),
   };
   function caja(mat,x,y,z,w,h,d,nombre,sinColision=false){
@@ -66,9 +65,9 @@ export function crearJardinesDescanso({escena,extras,patios}) {
     for(const lado of [-1,1]){
       const xx=x+lado*(w-espesor)/2,zz=z+lado*(d-espesor)/2;
       caja('borde',xx,nivel+.125,z,espesor,.25,d,'Muro oscuro de jardinera');
-      caja('tapa',xx,nivel+.275,z,espesor,.05,d,'Coronación oscura de jardinera');
+      caja('borde',xx,nivel+.275,z,espesor,.05,d,'Coronación oscura de jardinera');
       caja('borde',x,nivel+.125,zz,w-2*espesor,.25,espesor,'Muro oscuro de jardinera');
-      caja('tapa',x,nivel+.275,zz,w-2*espesor,.05,espesor,'Coronación oscura de jardinera');
+      caja('borde',x,nivel+.275,zz,w-2*espesor,.05,espesor,'Coronación oscura de jardinera');
     }
   }
   const zNucleo=escena.getObjectByName('Área de elevadores')?.getWorldPosition(new THREE.Vector3()).z??11.763684;

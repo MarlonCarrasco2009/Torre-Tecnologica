@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { cotaPiso } from './elevadores.js';
 
 // Desarrollo volumétrico de la base existente. No es un cálculo estructural:
 // las alturas y la distribución superior requieren planos de levantamiento.
@@ -55,13 +56,19 @@ export function crearArquitectura(escena, torres) {
   const zona=ascensor?.userData.zonaElevadores;
   const posicionAscensor=ascensor?.getWorldPosition(new THREE.Vector3());
   const zPuente=posicionAscensor?.z ?? 16;
+  // El cierre detallado del vestíbulo deja el vano real de los puentes B–C.
+  const jambasBC=escena.getObjectsByProperty('name','Cierre exterior junto al pasillo de elevadores · B2')
+    .map(o=>new THREE.Box3().setFromObject(o,true)).sort((a,b)=>a.min.z-b.min.z);
+  const pasoBC=jambasBC.length===2?[[jambasBC[0].max.z-.20,jambasBC[1].min.z+.20]]:[];
+  const tableroSuperior=escena.getObjectByName('Pasadizo y puentes A-B · Piso 11')?.getObjectByName('Tableros de los puentes A-B');
+  const bordeSuperior=tableroSuperior&&new THREE.Box3().setFromObject(tableroSuperior,true);
   const separacionFilas=zona?zona.fondo-4.74:4.266;
   const mapearPasillo=z=>z<=-1.38?
     -33.5+(z+33.5)*(zPuente-separacionFilas/2+33.5)/32.12:
     z<=6.75?zPuente-separacionFilas/2+(z+1.38)*separacionFilas/8.13:
     zPuente+separacionFilas/2+(z-6.75)*(32.5-zPuente-separacionFilas/2)/25.75;
   const pasosNuevos=[[.95,5.05],[-35.6,-31.4],[31.3,33.7]].map(([a,b])=>[mapearPasillo(a),mapearPasillo(b)]);
-  const cota = piso=>CONFIG.baseY+.085+(piso===2?CONFIG.alturaSegundoPisoB:(piso-1)*CONFIG.altoPiso);
+  const cotaGeneral = piso=>CONFIG.baseY+.085+(piso===2?CONFIG.alturaSegundoPisoB:(piso-1)*CONFIG.altoPiso);
   function tramosLibres(inicio,fin,huecos) {
     let tramos=[[inicio,fin]];
     for(const [a,b] of huecos) tramos=tramos.flatMap(([desde,hasta])=>{
@@ -70,17 +77,21 @@ export function crearArquitectura(escena, torres) {
     });
     return tramos;
   }
-  const alturas={A:10,B:11,C:10};
+  const alturas={A:11,B:11,C:11};
   const huellas={};
   for(const torre of Object.values(CONFIG.torres)) {
+    const cota=torre.id==='B'?cotaPiso:cotaGeneral;
     const {id,x,z}=torre, ancho=torre.ancho*.86, fondo=torre.fondo-5.6;
     const xmin=x-ancho/2, xmax=x+ancho/2, zmin=z-fondo/2, zmax=z+fondo/2;
     const pisos=alturas[id], coronacion=cota(pisos+1);
     huellas[id]={xmin,xmax,zmin,zmax,coronacion};
+    if(id==='C')continue; // La envolvente y las losas de C proceden de sus planos.
     // La cota de cada losa coincide con la llegada del ascensor existente.
     for(let piso=2;piso<=pisos+1;piso++) {
+      const pasoOeste=piso===11&&bordeSuperior?[[bordeSuperior.min.z-.20,bordeSuperior.max.z+.20]]:pasoBC;
+      if(id==='B'&&piso===12)continue; // La losa plana de B12 ya incluye los cantos.
       const y=cota(piso)-.18;
-      const losaDetallada=(id==='A'&&piso<=7)||(id==='B'&&piso===2);
+      const losaDetallada=(id==='A'&&piso<=11)||(id==='B'&&piso<=11);
       if(losaDetallada){ /* La losa ya forma parte de la planta detallada. */ } else if(id==='B' && zona && piso<=pisos) {
         // Hueco real para las cabinas y su vestíbulo: no se superpone una losa.
         const hx=posicionAscensor.x, hz=posicionAscensor.z;
@@ -95,8 +106,11 @@ export function crearArquitectura(escena, torres) {
 
       // Vigas de borde y goterones: remate continuo, con sombra bajo cada nivel.
       for(const lado of [-1,1]) {
-        caja('s','claro',x+lado*(ancho/2+.10),y+.05,z,.3,.54,fondo+.35);
-        caja('e','junta',x+lado*(ancho/2+.12),y-.28,z,.14,.11,fondo+.35);
+        const pasos=id==='B'&&lado===-1?pasoOeste:[];
+        for(const [a,b] of tramosLibres(zmin-.175,zmax+.175,pasos)){
+          caja('s','claro',x+lado*(ancho/2+.10),y+.05,(a+b)/2,.3,.54,b-a);
+          caja('e','junta',x+lado*(ancho/2+.12),y-.28,(a+b)/2,.14,.11,b-a);
+        }
         caja('s','claro',x,y+.05,z+lado*(fondo/2+.1),ancho+.5,.54,.3);
       }
       if(piso>pisos) continue;
@@ -106,6 +120,7 @@ export function crearArquitectura(escena, torres) {
         const zz=zmin+i*largo;
         for(const lado of [-1,1]) {
           const xx=x+lado*(ancho/2-.45);
+          if(id==='B'&&lado===-1&&pasoOeste.some(([a,b])=>zz+largo*.125>a&&zz-largo*.125<b))continue;
           const conecta=(id==='B'||(id==='C'&&lado===1)||(id==='A'&&lado===-1))&&piso<=10;
           const pasos=piso>=5?pasosNuevos:[[zPuente-1.62,zPuente+1.62],[-22.62,-19.38]];
           if(conecta&&pasos.some(([a,b])=>zz>a-.31&&zz<b+.31))continue;
@@ -118,7 +133,7 @@ export function crearArquitectura(escena, torres) {
       for(const lado of [-1,1]) {
         const xx=x+lado*(ancho/2+.03);
         const conecta=(id==='B'||(id==='C'&&lado===1)||(id==='A'&&lado===-1))&&piso<=10;
-        const huecos=conecta?(piso>=5?pasosNuevos:[[zPuente-1.62,zPuente+1.62],[-22.62,-19.38]])
+        const huecos=id==='B'&&lado===-1?pasoOeste:conecta?(piso>=5?pasosNuevos:[[zPuente-1.62,zPuente+1.62],[-22.62,-19.38]])
           .map(([a,b])=>[Math.max(a,zmin),Math.min(b,zmax)]).filter(([a,b])=>b-a>.15):[];
         for(const [desde,hasta] of tramosLibres(zmin,zmax,huecos))
           caja('e','oscuro',xx,cota(piso)+.36,(desde+hasta)/2,.20,.70,hasta-desde);
@@ -170,8 +185,8 @@ export function crearArquitectura(escena, torres) {
     if(id==='B') for(const zz of [-27,-8]) for(const lado of [-1,1])
       caja('s','oscuro',x+lado*(ancho/2-.45),(CONFIG.baseY+cota(2)-.36)/2,z+zz,.38,cota(2)-.36-CONFIG.baseY,.38);
     // Cubierta plana, peto y coronación fina. Equipos discretos agrupados al centro.
-    caja('e','techo',x,coronacion+.03,z,ancho-.6,.10,fondo-.6);
-    for(const lado of [-1,1]) {
+    if(id!=='B')caja('e','techo',x,coronacion+.03,z,ancho-.6,.10,fondo-.6);
+    if(id!=='B')for(const lado of [-1,1]) {
       caja('e','oscuro',x+lado*(ancho/2-.2),coronacion+.57,z,.34,1.1,fondo);
       caja('e','claro',x+lado*(ancho/2-.2),coronacion+1.13,z,.5,.12,fondo+.15);
       caja('e','oscuro',x,coronacion+.57,z+lado*(fondo/2-.2),ancho,1.1,.34);
@@ -179,7 +194,7 @@ export function crearArquitectura(escena, torres) {
     }
     // Torre A recibe los dieciséis equipos del croquis del piso 11 mediante
     // crearContexto(); no se conserva encima un segundo conjunto genérico.
-    if(id!=='A') {
+    if(id==='C') {
       caja('e','oscuro',x,coronacion+1.15,z-fondo*.22,ancho*.54,2.2,8.5);
       caja('e','claro',x,coronacion+2.32,z-fondo*.22,ancho*.58,.16,8.85);
       for(let i=0;i<4;i++) {
@@ -208,26 +223,6 @@ export function crearArquitectura(escena, torres) {
     if(torres?.[id]) torres[id].userData.desarrollo={pisos,altura:coronacion,conceptual:true};
   }
 
-  // Dos bandas de conexión entre los bloques. La principal coincide con el núcleo
-  // de elevadores; la posterior conserva una segunda lectura de circulación.
-  for(const [izq,der] of [['C','B'],['B','A']]) {
-    const xa=huellas[izq].xmax, xb=huellas[der].xmin, centro=(xa+xb)/2;
-    // Desde el piso 5 las conexiones provienen de los croquis y de crearContexto.
-    // Conservar el segundo puente genérico atravesaría los nuevos patios.
-    for(let piso=2;piso<=4;piso++) {
-      if(der==='A')continue; // Estas pasarelas ya forman parte de las plantas detalladas.
-      for(const zz of [zPuente,-21]) {
-        const y=cota(piso), largo=xb-xa, anchoPaso=3.25;
-        caja('s','hormigon',centro,y-.18,zz,largo,.36,anchoPaso);
-        for(const lado of [-1,1]) {
-          caja('s','oscuro',centro,y-.45,zz+lado*(anchoPaso/2-.12),largo,.28,.28);
-          caja('e','vidrioClaro',centro,y+.59,zz+lado*(anchoPaso/2-.08),largo,1.12,.07);
-          caja('s','acero',centro,y+1.17,zz+lado*anchoPaso/2,largo,.075,.075);
-          for(let i=0;i<=4;i++) caja('s','acero',xa+i*largo/4,y+.59,zz+lado*anchoPaso/2,.07,1.17,.07);
-        }
-      }
-    }
-  }
   for(const lote of lotes.values()) {
     const mesh=new THREE.InstancedMesh(unidad,materiales[lote.material],lote.matrices.length);
     mesh.name=`${lote.capa==='s'?'Estructura':'Envolvente'} · ${lote.material}`;

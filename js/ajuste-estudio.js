@@ -2,11 +2,65 @@ import * as THREE from 'three';
 import {CONFIG} from './config.js';
 import {ajustarX,ajustarZ,zTorreC,compactarFranja} from './franja-campus.js';
 import {ajustarPizarraFinal} from './piedra-piso.js';
+import {conectarTorresBC} from './puentes-b-c.js';
 
 export function ubicacionCampus(campus,x,y,z,torreC=false){
-  return campus.localToWorld(new THREE.Vector3(ajustarX(x),y,torreC?zTorreC(z):ajustarZ(z,x)));
+  let posicionZ=torreC?zTorreC(z):ajustarZ(z,x);
+  const ajuste=campus.userData.ajusteFondoC;
+  if(torreC&&ajuste&&x>=ajuste.oeste&&x<=ajuste.este){
+    posicionZ=ajuste.frente+(posicionZ-ajuste.frente)*ajuste.escala;
+  }
+  return campus.localToWorld(new THREE.Vector3(ajustarX(x),y,posicionZ));
 }
-function registrar(raiz,torreC){
+
+function alinearFondoTorreC(campus,pisosC){
+  const traseraA=campus.getObjectByName('Paño saliente este de la fachada trasera de Torre A');
+  const fondoA=new THREE.Box3().setFromObject(traseraA,true).min.z;
+  const azotea=pisosC.cubierta.parent;
+  const limites=new THREE.Box3();
+  for(const pieza of azotea.children){
+    if(pieza.name==='Remate del testero')limites.expandByObject(pieza,true);
+  }
+  const frente=limites.max.z,escala=(frente-fondoA)/(frente-limites.min.z);
+  const cajaCubierta=new THREE.Box3().setFromObject(azotea,true);
+  const origen=campus.getObjectByName('Torre C').position.x;
+  const desfaseX=ajustarX(origen)-origen;
+  campus.userData.ajusteFondoC={frente,escala,oeste:cajaCubierta.min.x-desfaseX,este:cajaCubierta.max.x-desfaseX};
+  // El testero frontal permanece fijo al recortar el fondo del edificio.
+  function ajustar(objeto){
+    const eje=objeto.parent.worldToLocal(new THREE.Vector3(0,0,frente)).z;
+    objeto.position.z=eje+(objeto.position.z-eje)*escala;
+    objeto.scale.z*=escala;
+  }
+  ajustar(pisosC.grupo);
+  const planta=campus.getObjectByName('Piso 1 - Torre C');
+  for(const objeto of planta.children){
+    if(objeto.name!=='Base continua del patio de Torre C')ajustar(objeto);
+  }
+  for(const rotulo of campus.getObjectByName('Etiquetas')?.children??[]){
+    if(rotulo.userData.ambiente?.startsWith('c-')||rotulo.element?.textContent==='Torre C')ajustar(rotulo);
+  }
+}
+function completarTesterosPlantaBajaC(campus,pisosC){
+  const planta=campus.getObjectByName('Piso 1 - Torre C');
+  const segundo=pisosC.niveles.get(2);
+  const union=segundo.localToWorld(new THREE.Vector3(0,-.16,0)).y;
+  const base=.08;
+  const remates=pisosC.cubierta.parent.getObjectsByProperty('name','Remate del testero');
+  for(const remate of remates){
+    const borde=new THREE.Box3().setFromObject(remate,true);
+    const centro=borde.getCenter(new THREE.Vector3()),medida=borde.getSize(new THREE.Vector3());
+    const muro=new THREE.Mesh(new THREE.BoxGeometry(medida.x,union-base,medida.z),remate.material);
+    muro.name='Paño del testero · planta baja C';
+    muro.position.set(centro.x,(base+union)/2,centro.z);
+    muro.castShadow=muro.receiveShadow=true;
+    planta.attach(muro);
+  }
+  for(const pared of planta.getObjectsByProperty('name','Testero cerrado')){
+    pared.material=remates[0].material;
+  }
+}
+function registrar(raiz,torreC,alinearFachadas=false){
   const p=new THREE.Vector3(),inv=new THREE.Matrix4(),m=new THREE.Matrix4(),temp=new THREE.Object3D();
   function convertir(v){
     v.z=torreC?zTorreC(v.z):ajustarZ(v.z,v.x);v.x=ajustarX(v.x);return v;
@@ -24,7 +78,13 @@ function registrar(raiz,torreC){
         o.getMatrixAt(i,m);world.multiplyMatrices(o.matrixWorld,m);
         box.copy(bb).applyMatrix4(world);const a=box.min.clone(),b=box.max.clone();convertir(a);convertir(b);
         m.decompose(temp.position,temp.quaternion,temp.scale);
-        o.localToWorld(temp.position);convertir(temp.position);o.worldToLocal(temp.position);
+        o.localToWorld(temp.position);convertir(temp.position);
+        // En una franja comprimida, el centro transformado de un paño largo
+        // puede invadir el vano aunque sus dos extremos estén bien medidos.
+        if(alinearFachadas&&Math.abs(temp.quaternion.w)>.999999){
+          temp.position.z=(a.z+b.z)/2;
+        }
+        o.worldToLocal(temp.position);
         if(!torreC){
           const dx=box.max.x-box.min.x,dz=box.max.z-box.min.z;
           if(dx>.001&&dz>.001){
@@ -49,18 +109,53 @@ function registrar(raiz,torreC){
   }
   visitar(raiz);
 }
-export function prepararCampus(campus,{arquitectura,pisosSuperiores,jardines}){
+// Aplica una sola pendiente a la tierra, la coronación y las plantaciones
+// una vez que la rampa y el jardín tienen su planta definitiva.
+function inclinarJardinCentral(jardin){
+  const [,norte,esquina,oeste]=jardin.userData.contorno.map(([x,z])=>
+    new THREE.Vector2(ajustarX(x),ajustarZ(z,x)));
+  const caida=1.55;
+  const pendienteX=-caida/(esquina.x-oeste.x);
+  const pendienteZ=(-caida-pendienteX*(esquina.x-norte.x))/(esquina.y-norte.y);
+  const desnivel=(x,z)=>pendienteX*(x-esquina.x)+pendienteZ*(z-esquina.y)-caida;
+  // La base del muro y la tierra sigue apoyada en el pavimento horizontal.
+  for(const nombre of ['Muro plomo de contención del jardín','Jardín con base de contención']){
+    const malla=jardin.getObjectByName(nombre),geo=malla.geometry,pos=geo.attributes.position;
+    geo.computeBoundingBox();
+    const base=geo.boundingBox.min.y;
+    for(let i=0;i<pos.count;i++){
+      if(Math.abs(pos.getY(i)-base)>.001)continue;
+      pos.setY(i,base-desnivel(pos.getX(i)+malla.position.x,pos.getZ(i)+malla.position.z));
+    }
+    pos.needsUpdate=true;
+    geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();
+  }
+  const pendiente=new THREE.Matrix4().set(
+    1,0,0,0, pendienteX,1,pendienteZ,desnivel(0,0), 0,0,1,0, 0,0,0,1);
+  jardin.updateMatrix();
+  jardin.matrix.multiply(pendiente);
+  jardin.matrixAutoUpdate=false;
+}
+export function prepararCampus(campus,{arquitectura,pisosSuperiores,jardines,pisosC}){
   // Construir todos los cortes antes de registrar sus transformaciones.
   for(let n=5;n<=11;n++)pisosSuperiores.obtener(n);
   campus.updateMatrixWorld(true);
   const reservas=[arquitectura.grupo,pisosSuperiores.grupo,jardines.grupo,
     campus.getObjectByName('Torre C · recorridos del 21 de noviembre'),
     campus.getObjectByName('Lateral de Torre C · video 15 noviembre')];
+  if(pisosC)reservas.push(pisosC.grupo);
   const temporal=new THREE.Group(),padres=reservas.map(o=>o.parent);
   reservas.forEach(o=>temporal.attach(o));
   compactarFranja(campus);
+  inclinarJardinCentral(campus.getObjectByName('Jardín central trapezoidal'));
   campus.updateMatrixWorld(true);
-  reservas.forEach((o,i)=>{registrar(o,i>=3);padres[i].attach(o);});
+  reservas.forEach((o,i)=>{registrar(o,i>=3,o===arquitectura.grupo);padres[i].attach(o);});
+  if(pisosC){
+    alinearFondoTorreC(campus,pisosC);
+    campus.updateMatrixWorld(true);
+    completarTesterosPlantaBajaC(campus,pisosC);
+    conectarTorresBC(campus,pisosC);
+  }
   campus.scale.z=CONFIG.escalaLongitudinalCampus;
   campus.position.z=-CONFIG.fondoCampus/2*(.85-campus.scale.z);
   campus.updateMatrixWorld(true);

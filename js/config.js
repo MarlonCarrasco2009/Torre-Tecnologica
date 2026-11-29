@@ -17,6 +17,7 @@ export const CONFIG = {
   acabados: {
     piso: '#686d72',
     rampa: '#93999e',
+    muroJardin: '#25272a',
     muro: '#e5e8ed',
     celosia: '#96958e',
     pared: '#465057',
@@ -33,6 +34,8 @@ export const CONFIG = {
 
 // Separación entre plantas detalladas de A, desde el pavimento hasta la losa siguiente.
 export const espesorMuroFrontalA=.45;
+export const anchoPasilloOesteA=2;
+export const desnivelRemateFrontalA=.06; // Fracción del ancho de la fachada.
 export const entrepisoA=CONFIG.alturaSegundoPisoB+.085-.01;
 
 // Coordenadas LOCALES: x y z se miden desde el centro de cada torre.

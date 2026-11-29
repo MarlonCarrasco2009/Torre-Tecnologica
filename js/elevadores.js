@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {CONFIG} from './config.js';
+import {CONFIG,entrepisoA} from './config.js';
 import {bloque,placa,paredConPuerta} from './geometria.js';
 import {jardinContorno} from './exteriores.js';
 
@@ -11,8 +11,13 @@ const anchoCabina=2.65;
 const acabadoPuertaAzul={anchoPuerta:.98,altoPuerta:2.2,colorMuro:'#f1efe9',
   colorMarco:'#102748',colorPuerta:'#152f59',colorTirador:'#c5cbd0',interactiva:true};
 const espesorDescanso=.26;
+const blancoVestibulo=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.86});
 const base=CONFIG.baseY+.085;
-export const cotaPiso=piso=>base+(piso===2?CONFIG.alturaSegundoPisoB:(piso-1)*CONFIG.altoPiso);
+export function cotaPiso(piso){
+  if(piso===1)return base;
+  const detallados=Math.min(piso,PISOS_ELEVADOR)-2;
+  return base+CONFIG.alturaSegundoPisoB+detallados*entrepisoA+Math.max(0,piso-PISOS_ELEVADOR)*CONFIG.altoPiso;
+}
 
 function vidrioFijo(grupo,x,z,ancho,alto,rotacion=0,colorMarco='#121820'){
   const marco=new THREE.Group();marco.position.set(x,0,z);marco.rotation.y=rotacion;grupo.add(marco);
@@ -38,8 +43,8 @@ function entradaDoble(grupo,{x,z,largo,alto,fachada=false}){
     vidrioFijo(paredDoble,ejeVidrio,0,lateral,alto);
     bloque(paredDoble,{x:ejeVidrio,y:1.38,ancho:lateral-.08,alto:.42,fondo:.07,color:'#b6c6c5'});
     const anchoMuro=fin-inicio-lateral,ejeMuro=ejeVidrio+lado*(lateral+anchoMuro)/2;
-    bloque(paredDoble,{x:ejeMuro,y:alto/2,ancho:anchoMuro,alto,fondo:.24,color:colorPared});
-    for(const y of [.76,2.72])bloque(paredDoble,{x:ejeMuro,y,z:.122,ancho:anchoMuro,alto:.014,fondo:.01,color:'#515154'});
+    bloque(paredDoble,{x:ejeMuro,y:alto/2,ancho:anchoMuro,alto,fondo:.3,color:colorPared});
+
     bloque(paredDoble,{x:centro+lado*hojaAncho,y:altoPuerta/2,z:.07,ancho:.09,alto:altoPuerta,fondo:.16,color:'#bdbfba'});
   }
   const superior=new THREE.Group();superior.position.y=altoPuerta;paredDoble.add(superior);
@@ -48,11 +53,11 @@ function entradaDoble(grupo,{x,z,largo,alto,fachada=false}){
     bloque(paredDoble,{y:altoPuerta,z:.07,ancho:anchoVano+.09,alto:.1,fondo:.16,color:'#bdbfba'});
     rotulo(paredDoble,'SALIDA',centro,altoPuerta+.25,.09,0,'#104f36','#a9ffbd');
     const gabineteX=derecha+1.48;
-    bloque(paredDoble,{x:gabineteX,y:1.22,z:.23,ancho:.55,alto:.74,fondo:.24,color:'#ad2330'}).name='Gabinete contra incendios';
-    bloque(paredDoble,{x:gabineteX,y:1.22,z:.357,ancho:.38,alto:.56,fondo:.02,color:'#602d33'});
-    bloque(paredDoble,{x:gabineteX,y:1.21,z:.376,ancho:.16,alto:.36,fondo:.025,color:'#d3443f'});
-    bloque(paredDoble,{x:gabineteX,y:2.08,z:.13,ancho:.22,alto:.28,fondo:.02,color:'#eee8dc'});
-    bloque(paredDoble,{x:gabineteX,y:2.08,z:.145,ancho:.08,alto:.15,fondo:.012,color:'#b73436'});
+    bloque(paredDoble,{x:gabineteX,y:1.22,z:.26,ancho:.55,alto:.74,fondo:.24,color:'#ad2330'}).name='Gabinete contra incendios';
+    bloque(paredDoble,{x:gabineteX,y:1.22,z:.387,ancho:.38,alto:.56,fondo:.02,color:'#602d33'});
+    bloque(paredDoble,{x:gabineteX,y:1.21,z:.406,ancho:.16,alto:.36,fondo:.025,color:'#d3443f'});
+    bloque(paredDoble,{x:gabineteX,y:2.08,z:.16,ancho:.22,alto:.28,fondo:.02,color:'#eee8dc'});
+    bloque(paredDoble,{x:gabineteX,y:2.08,z:.175,ancho:.08,alto:.15,fondo:.012,color:'#b73436'});
   }
   const vidrio=new THREE.MeshStandardMaterial({color:'#8acbdf',transparent:true,opacity:.42,
     roughness:.16,metalness:.08,depthWrite:false});
@@ -102,13 +107,16 @@ export function materialLosetasElevadores(ancho,fondo){
   return new THREE.MeshStandardMaterial({map:textura,roughness:.66});
 }
 
-function pisoVestibuloSegundo(grupo,ancho,fondo){
+function pisoVestibuloSegundo(grupo,ancho,fondo,ordinal){
   const banda=.82,centro=fondo-2*banda;
   const material=materialLosetasElevadores(ancho,centro);
   const suelo=bloque(grupo,{y:-.15,ancho,alto:.3,fondo:centro,material});
-  suelo.name='Losetas claras del vestíbulo del segundo piso';
+  suelo.material=[material,material,material,blancoVestibulo,material,material];
+  suelo.name=`Losetas claras del vestíbulo del ${ordinal} piso`;
   for(const lado of [-1,1]){
-    bloque(grupo,{z:lado*(centro+banda)/2,y:-.15,ancho,alto:.3,fondo:banda,material:acabadoFranjasElevadores})
+    const caras=Array(6).fill(blancoVestibulo);
+    caras[2]=acabadoFranjasElevadores;
+    bloque(grupo,{z:lado*(centro+banda)/2,y:-.15,ancho,alto:.3,fondo:banda,material:caras})
       .name='Franja oscura frente a las puertas';
   }
   return suelo;
@@ -121,6 +129,7 @@ function murosDeHuecosSegundo(grupo,fila,semiancho,zPosterior,baseMuro,alto){
   const semihueco=anchoCabina/2+.16;
   const hormigon=new THREE.MeshStandardMaterial({color:'#68727a',roughness:.9});
   const remate=new THREE.MeshStandardMaterial({color:'#a5adb0',roughness:.73});
+  const blancoPasillo=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.9});
   const espesorRemate=.16;
   // Esta viga enlaza el muro inferior con la losa del pasillo, por delante de las cabinas.
   const bajoLosa=-.3;
@@ -130,13 +139,15 @@ function murosDeHuecosSegundo(grupo,fila,semiancho,zPosterior,baseMuro,alto){
     const centroZ=(desdeZ+hastaZ)/2,profundidad=Math.abs(hastaZ-desdeZ);
     const x=(izquierda+derecha)/2,ancho=derecha-izquierda;
     const bajoRemate=alto-espesorRemate;
+    const caraPasillo=frente<0 && derecha===semiancho;
+    const acabado=m=>caraPasillo?[blancoPasillo,m,m,m,m,m]:m;
     bloque(grupo,{x,z:centroZ,y:(base+bajoRemate)/2,ancho,alto:bajoRemate-base,
-      fondo:profundidad,material:hormigon});
+      fondo:profundidad,material:acabado(hormigon)});
     // El remate sobresale solo hacia los huecos, dentro de la holgura lateral.
     const bordeIzq=izquierda===-semiancho?izquierda:izquierda-.04;
     const bordeDer=derecha===semiancho?derecha:derecha+.04;
     bloque(grupo,{x:(bordeIzq+bordeDer)/2,z:centroZ,y:alto-espesorRemate/2,
-      ancho:bordeDer-bordeIzq,alto:espesorRemate,fondo:profundidad,material:remate});
+      ancho:bordeDer-bordeIzq,alto:espesorRemate,fondo:profundidad,material:acabado(remate)});
   }
   let izquierda=-semiancho,inicioMuroPosterior=-semiancho;
   for(const cabina of fila){
@@ -151,7 +162,7 @@ function murosDeHuecosSegundo(grupo,fila,semiancho,zPosterior,baseMuro,alto){
       inicioMuroPosterior=izquierda+ancho*.68;
       macizo(inicioMuroPosterior,derecha,quiebre,finZ,-espesorDescanso);
       // Prolongación del descanso a ras del vestíbulo, siguiendo el recorte en L.
-      const piedra=new THREE.MeshStandardMaterial({color:'#817c70',roughness:.94});
+      const piedra=new THREE.MeshStandardMaterial({color:'#868c93',roughness:.94});
       for(const [borde,desde,hasta] of [[inicioMuroPosterior,zPosterior,quiebre],
         [bordeFrontal,quiebre,z+frente*1.12]]){
         bloque(grupo,{x:(izquierda+borde)/2,y:-espesorDescanso/2,z:(desde+hasta)/2,
@@ -173,7 +184,7 @@ function murosDeHuecosSegundo(grupo,fila,semiancho,zPosterior,baseMuro,alto){
     const caraVestibulo=z+frente*1.121;
     bloque(grupo,{x:(finMuro+semiancho)/2,y:-espesorDescanso/2,z:(zPosterior+caraVestibulo)/2,
       ancho:semiancho-finMuro,alto:espesorDescanso,fondo:Math.abs(caraVestibulo-zPosterior),
-      material:new THREE.MeshStandardMaterial({color:'#817c70',roughness:.94})})
+      material:new THREE.MeshStandardMaterial({color:'#868c93',roughness:.94})})
       .name='Descanso junto al último elevador';
     // Continúa el cierre transversal de la escalera hasta la esquina del vestíbulo.
     const finPared=z+frente*1.12;
@@ -185,8 +196,9 @@ function murosDeHuecosSegundo(grupo,fila,semiancho,zPosterior,baseMuro,alto){
       largo:finCierre-finMuro,alto,puertaCentro:-.1,...acabadoPuertaAzul});
     acceso.name='Acceso azul del vestíbulo al descanso';
   }
-  bloque(grupo,{x:(inicioViga+finMuro)/2,z:z+frente*1.22,y:(baseMuro+bajoLosa)/2,
-    ancho:finMuro-inicioViga,alto:bajoLosa-baseMuro,fondo:.2,material:hormigon});
+  const fondoViga=.2,caraFrente=1.12+.25/2;
+  bloque(grupo,{x:(inicioViga+finMuro)/2,z:z+frente*(caraFrente-fondoViga/2),y:(baseMuro+bajoLosa)/2,
+    ancho:finMuro-inicioViga,alto:bajoLosa-baseMuro,fondo:fondoViga,material:blancoVestibulo});
   return [inicioMuroPosterior,finMuro];
 }
 
@@ -226,21 +238,27 @@ export function crearZonaElevadores(padre,{x,z,ancho,fondo}){
   function crearNivel(piso){
     if(niveles.has(piso))return niveles.get(piso);
     const g=new THREE.Group();g.name=`Vestíbulo de elevadores - Piso ${piso}`;g.position.y=cotaPiso(piso);grupo.add(g);
-    const segundo=piso===2;
-    const colorFrente=segundo?'#f1efe9':colorPared;
+    const detallado=piso>=2&&piso<=PISOS_ELEVADOR;
+    const ordinal=['segundo','tercer','cuarto','quinto','sexto','séptimo','octavo','noveno','décimo','undécimo'][piso-2];
+    const colorFrente=detallado?'#ffffff':colorPared;
     const fondoPasillo=fondo-2*2.37;
-    const suelo=segundo?pisoVestibuloSegundo(g,ancho,fondoPasillo):placa(g,{y:-.03,ancho,fondo:fondoTotal,color:'#8a8077'});
-    if(!segundo){
+    const suelo=detallado?pisoVestibuloSegundo(g,ancho,fondoPasillo,ordinal):placa(g,{y:-.03,ancho,fondo:fondoTotal,color:'#8a8077'});
+    if(!detallado){
       if(piso>1)bloque(g,{y:-.19,ancho,alto:.32,fondo:fondoTotal,color:'#aebcc7'});
       const franja=bloque(g,{y:.002,ancho,alto:.008,fondo:1.6,color:'#d8d0b4'});franja.name='Franja central clara del vestíbulo';franja.userData.sinColision=true;
       for(let px=-a;px<a;px+=1.1){const junta=bloque(g,{x:px,y:.009,ancho:.015,alto:.003,fondo:1.6,color:'#aaa697'});junta.userData.sinColision=true;}
     }
-    const baseMuro=segundo?cotaPiso(1)+alto-cotaPiso(2):0;
+    const baseMuro=detallado?cotaPiso(piso-1)+alto-cotaPiso(piso):0;
     for(const signo of [-1,1]){
       const fila=cabinas.filter(c=>c.frente===-signo);
-      const [inicioPosterior,finMuro]=segundo?murosDeHuecosSegundo(g,fila,a,signo*bordeJardin,baseMuro,alto):[-a,a];
+      const [inicioPosterior,finMuro]=detallado?murosDeHuecosSegundo(g,fila,a,signo*bordeJardin,baseMuro,alto):[-a,a];
       const basePosterior=inicioPosterior>-a?-espesorDescanso:baseMuro;
       const posterior={z:signo*bordeJardin,fondo:.22,color:colorPared};
+      if(detallado && signo===1){
+        const gris=new THREE.MeshStandardMaterial({color:colorPared,roughness:.9});
+        const blanco=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.9});
+        posterior.material=[blanco,gris,gris,gris,blanco,gris];
+      }
       bloque(g,{...posterior,x:(inicioPosterior+finMuro)/2,y:(basePosterior+alto)/2,
         ancho:finMuro-inicioPosterior,alto:alto-basePosterior});
       if(basePosterior>baseMuro){
@@ -252,10 +270,21 @@ export function crearZonaElevadores(padre,{x,z,ancho,fondo}){
       // Abre los extremos marcados del frente en la planta baja.
       const extremosAbiertos=piso===1&&signo===-1;
       let inicio=extremosAbiertos?cabinas[0].x-3.3:-a;
-      if(segundo&&signo===-1){
+      if(detallado&&signo===-1){
         paredConPuerta(g,{x:inicio+1,z:-fondoPasillo/2,baseY:0,largo:2,alto,...acabadoPuertaAzul})
-          .name='Puerta azul lateral del segundo piso';
+          .name=`Puerta azul lateral del ${ordinal} piso`;
         inicio+=2;
+        const finPanel=fila[0].x-.88;
+        const anchoPanel=finPanel-inicio;
+        const anchoTV=anchoPanel*.58,altoTV=anchoTV*9/16;
+        const televisor=new THREE.Group();
+        televisor.name=`Televisión del vestíbulo del ${ordinal} piso`;
+        televisor.position.set(inicio+anchoTV/2+anchoPanel*.06,2.28,-fondoPasillo/2+.125);
+        g.add(televisor);
+        bloque(televisor,{z:.09,ancho:anchoTV-.16,alto:altoTV-.16,fondo:.18,color:'#1c1c1e'});
+        bloque(televisor,{z:.225,ancho:anchoTV,alto:altoTV,fondo:.09,color:'#101012'});
+        bloque(televisor,{z:.275,ancho:anchoTV-.065,alto:altoTV-.065,fondo:.01,
+          material:new THREE.MeshStandardMaterial({color:'#090a0c',roughness:.24})}).name='Pantalla apagada';
       }
       for(const c of fila){
         const fin=c.x-.88;
@@ -292,15 +321,15 @@ export function crearZonaElevadores(padre,{x,z,ancho,fondo}){
           entradaDoble(g,{x:a+desplazamientoExterior,z:-(recorte+ENSANCHE_POR_FILA)/2,largo:fondo+ENSANCHE_POR_FILA-recorte,alto});
           continue;
         }
-        entradaDoble(g,{x:-a,z:0,largo:fondoTotal,alto,fachada:true});
+        entradaDoble(g,{x:-a,z:0,largo:fondoTotal,alto:CONFIG.baseY+.01+CONFIG.altoPiso-cotaPiso(1),fachada:true});
       }
       // Cierra el tramo marcado entre la fachada de cabinas y el vidrio desplazado.
       vidrioFijo(g,a+.75,b-2.37,1.5,alto,0,'#808c89');
-    }else if(!segundo){
+    }else if(!detallado){
       for(const lado of [-1,1])vidrioFijo(g,lado*a,0,fondoTotal,alto,Math.PI/2);
     }
-    const cubierta=new THREE.Group();cubierta.name=segundo?'Cielo raso blanco del segundo piso':'Techo oscuro del vestíbulo';cubierta.visible=false;g.add(cubierta);
-    if(segundo){
+    const cubierta=new THREE.Group();cubierta.name=detallado?`Cielo raso blanco del ${ordinal} piso`:'Techo oscuro del vestíbulo';cubierta.visible=false;g.add(cubierta);
+    if(detallado){
       bloque(cubierta,{y:alto,ancho,alto:.12,fondo:fondoPasillo,color:'#f6f4ef'});
       const luz=new THREE.MeshStandardMaterial({color:'#fffdf7',emissive:'#fff4db',emissiveIntensity:.75});
       for(let xx=-a+1.4;xx<a;xx+=2.8){
@@ -318,8 +347,8 @@ export function crearZonaElevadores(padre,{x,z,ancho,fondo}){
     }
     const puertas=cabinas.map(c=>{
       const portal=new THREE.Group();portal.name=`Portal ascensor ${c.id} · ${c.lado}`;portal.position.set(c.x,0,c.z+c.frente*1.12);g.add(portal);
-      const anchoJamba=segundo?.18:.1;
-      const perfil=segundo?{z:c.frente*.19,fondo:.25}:{z:0,fondo:.24};
+      const anchoJamba=detallado?.18:.1;
+      const perfil=detallado?{z:c.frente*.19,fondo:.25}:{z:0,fondo:.24};
       for(const lado of [-1,1])bloque(portal,{x:lado*(.79+anchoJamba/2),y:1.35,
         ancho:anchoJamba,alto:2.7,...perfil,material:acero});
       const dintel=bloque(portal,{y:2.72,ancho:2*(.79+anchoJamba),alto:.14,...perfil,material:acero});
@@ -330,12 +359,12 @@ export function crearZonaElevadores(padre,{x,z,ancho,fondo}){
       });
       const umbral=bloque(portal,{y:.013,ancho:1.65,alto:.025,fondo:.25,material:acero});umbral.userData.sinColision=true;
       const giro=c.frente<0?Math.PI:0;
-      const indicador=segundo?rotulo(portal,'2',0,3.04,c.frente*.14,giro,'#acaaa3','#24262a'):
+      const indicador=detallado?rotulo(portal,String(piso),0,3.04,c.frente*.14,giro,'#acaaa3','#24262a'):
         rotulo(portal,`${c.id} · ${piso}`,0,2.96,c.frente*.14,giro);
-      if(segundo)indicador.scale.set(.46,1,1);
+      if(detallado)indicador.scale.set(.46,1,1);
       const boton=bloque(portal,{x:1.15,y:1.22,z:c.frente*.17,ancho:.18,alto:.4,fondo:.06,material:acero});boton.userData.elevador=c.id;
       for(const y of [1.14,1.3])bloque(portal,{x:1.15,y,z:c.frente*.21,ancho:.065,alto:.065,fondo:.025,color:'#d8eee4'});
-      if(segundo){
+      if(detallado){
         rotulo(portal,'NO FUMAR',1.15,2.12,c.frente*.19,giro,'#ac383a','#ffffff').scale.set(.48,.55,1);
         rotulo(portal,'↑ ↓  ASCENSOR',1.15,1.84,c.frente*.19,giro,'#31577b','#ffffff').scale.set(.68,.75,1);
       }else{
@@ -344,15 +373,33 @@ export function crearZonaElevadores(padre,{x,z,ancho,fondo}){
       }
       return {hojas,abierto:0,dintel,indicador};
     });
+    if(detallado){
+      const fachada=new THREE.MeshStandardMaterial({color:colorPared,roughness:.9});
+      g.updateWorldMatrix(true,true);
+      const aLocal=new THREE.Matrix4().copy(g.matrixWorld).invert();
+      g.traverse(pieza=>{
+        if(pieza.geometry?.type!=='BoxGeometry' || Array.isArray(pieza.material))return;
+        const matriz=new THREE.Matrix4().multiplyMatrices(aLocal,pieza.matrixWorld);
+        pieza.geometry.computeBoundingBox();
+        const limites=pieza.geometry.boundingBox.clone().applyMatrix4(matriz);
+        if(Math.abs(limites.min.x+a)>.081 || limites.max.y<.01 || limites.min.y>=alto)return;
+        const normales=pieza.geometry.attributes.normal;
+        const normal=new THREE.Vector3();
+        pieza.material=pieza.geometry.groups.map(({start})=>{
+          normal.fromBufferAttribute(normales,pieza.geometry.index.getX(start)).transformDirection(matriz);
+          return normal.x<-.999?fachada:pieza.material;
+        });
+      });
+    }
     const nivel={grupo:g,suelo,puertas,cubierta};niveles.set(piso,nivel);return nivel;
   }
   const plantaBaja=crearNivel(1);
-  crearNivel(2);
+  for(let piso=2;piso<=PISOS_ELEVADOR;piso++)crearNivel(piso);
   // Contorno ajustado: franja estrecha y retorno hasta el frente del vidrio.
   const limiteJardin=2.7;
   const extremoIzquierdoJardin=-a+.95;
   jardinContorno(grupo,[[extremoIzquierdoJardin,bordeJardin+.16],[a,bordeJardin+.16],[a,b-2.37],
-    [a+1.5,b-2.37],[a+1.5,bordeJardin+limiteJardin],[extremoIzquierdoJardin,bordeJardin+limiteJardin]],base+.18,.35,'#08090b',[0,1]);
+    [a+1.5,b-2.37],[a+1.5,bordeJardin+limiteJardin],[extremoIzquierdoJardin,bordeJardin+limiteJardin]],base+.18,.35,null,[0,1]);
   const datos={grupo,ancho,fondo,cabinas,niveles,crearNivel,plantaBaja};
   grupo.userData.zonaElevadores=datos;
   return datos;
@@ -374,7 +421,7 @@ export function crearServicioElevadores(zona){
   }
   function mostrarNivel(n){
     crearNivel(n);
-    for(const [i,v]of niveles)v.grupo.visible=i<=2||i===n;
+    for(const [i,v]of niveles)v.grupo.visible=i<=PISOS_ELEVADOR||i===n;
     grupo.updateMatrixWorld(true);revision++;
   }
   function ejecutar(nombre,duracion,actualizar,fin){fase=nombre;tarea={tiempo:0,duracion,actualizar,fin};}
@@ -395,9 +442,15 @@ export function crearServicioElevadores(zona){
       });
     });
   }
+  function pisoDelVestibulo(y){
+    for(const [numero,nivel] of niveles){
+      if(nivel.grupo.visible&&Math.abs(y-cotaPiso(numero))<=.4)return numero;
+    }
+    return null;
+  }
   function cercano(pos){
     local.copy(pos);grupo.worldToLocal(local);
-    if(Math.abs(local.y-cotaPiso(piso))>.4||Math.abs(local.z)>zona.fondo/2-2.35)return null;
+    if(Math.abs(local.z)>zona.fondo/2-2.35||pisoDelVestibulo(local.y)===null)return null;
     let mejor=null,distancia=2.5;
     for(const c of cabinas){
       const d=Math.hypot(local.x-c.x,local.z-(c.z+c.frente*1.65));
@@ -420,6 +473,7 @@ export function crearServicioElevadores(zona){
     usar(pos){
       if(fase!=='libre')return false;
       seleccion=cercano(pos);if(!seleccion)return false;
+      piso=pisoDelVestibulo(local.y);
       pendiente=piso;
       if(seleccion.piso!==piso){
         puerta(seleccion,seleccion.piso,0);
