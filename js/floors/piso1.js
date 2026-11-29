@@ -1,31 +1,36 @@
+import {crearUrinariosB,crearCabinasHombresB,profundidadCabinaB} from '../interiores-c.js';
+import {crearLavaderoHombres} from '../lavadero.js';
 import {crearPiso1C} from './piso1-c.js';
 import * as THREE from 'three';
+import { crearRelieveSenati,crearLogoSenatiCompleto } from '../logo-senati.js';
 import { ajustarX,ajustarZ } from '../franja-campus.js';
-import { AMBIENTES,CONFIG,distribucionInterior,entrepisoA,espesorMuroFrontalA } from '../config.js';
+import { AMBIENTES,CONFIG,distribucionInterior,entrepisoA,espesorMuroFrontalA,anchoPasilloOesteA,desnivelRemateFrontalA } from '../config.js';
 import { bloque,placa,columna,etiqueta,paredVidrio,paredConPuertas,paredConPuerta,fachadaTorreA,finVidrioAdmision } from '../geometria.js';
 import { crearZonaElevadores,ENSANCHE_POR_FILA,cotaPiso,acabadoFranjasElevadores,materialLosetasElevadores } from '../elevadores.js';
 
 const acabadoTabiquesAdmision=new THREE.MeshStandardMaterial({color:'#40444c',roughness:.84});
-const acabadoParedEscalera=new THREE.MeshStandardMaterial({color:'#edeae2',roughness:.9});
-const anchoPasilloOesteA=2;
+const acabadoParedEscalera=new THREE.MeshStandardMaterial({color:'#fafafa',roughness:.9});
 const grisFachada=new THREE.MeshStandardMaterial({color:'#40444c',roughness:.9});
+// El canto y los cierres exteriores comparten la cara inferior de cada losa.
+const espesorLosaPlanta=entrepisoA-CONFIG.altoPiso;
 
 function crearLosaSegundo(padre,torre,paños,sueloVestibulo=null,nombre=`Losa del segundo piso de Torre ${torre.id}`){
   const losa=new THREE.Group();
   losa.name=nombre;
   padre.add(losa);
-  const superior=cotaPiso(2),inferior=CONFIG.baseY+.01+CONFIG.altoPiso;
+  const nivel=cotaPiso(2),inferior=nivel-espesorLosaPlanta;
   const material=new THREE.MeshStandardMaterial({color:'#c7c5be',roughness:.88});
-  for(const [izq,der,desde,hasta,acabadoSuperior] of paños){
+  for(const [izq,der,desde,hasta,acabadoSuperior,cantoOeste,cantoPosterior,cantoEste,cantoFrontal,realce=0] of paños){
+    const superior=nivel+realce;
     const pieza=bloque(losa,{x:(izq+der)/2,z:(desde+hasta)/2,y:(inferior+superior)/2,
       ancho:der-izq,fondo:hasta-desde,alto:superior-inferior,material});
-    if(acabadoSuperior)pieza.material=[material,material,acabadoSuperior,material,material,material];
+    if(acabadoSuperior || cantoOeste || cantoPosterior || cantoEste || cantoFrontal)pieza.material=[cantoEste??material,cantoOeste??material,acabadoSuperior??material,material,cantoFrontal??material,cantoPosterior??material];
     if(torre.id==='A')pieza.material=[material,grisFachada,acabadoSuperior??material,material,grisFachada,material];
     // Los dos puentes salen del borde este de B y sus costados miran hacia ±Z.
     if(torre.id==='B' && izq===torre.ancho/2){
       pieza.material=[material,material,acabadoSuperior??material,material,grisFachada,grisFachada];
     }
-    if(sueloVestibulo && acabadoSuperior===sueloVestibulo.material){
+    if(sueloVestibulo && acabadoSuperior===sueloVestibulo.material[2]){
       const {width,depth}=sueloVestibulo.geometry.parameters;
       const {position,uv}=pieza.geometry.attributes;
       const origen=padre.worldToLocal(sueloVestibulo.getWorldPosition(new THREE.Vector3()));
@@ -38,6 +43,7 @@ function crearLosaSegundo(padre,torre,paños,sueloVestibulo=null,nombre=`Losa de
       }
     }
   }
+  return losa;
 }
 
 // Devuelve un grupo independiente por torre: exactamente el PRIMER piso.
@@ -45,6 +51,13 @@ function crearLosaSegundo(padre,torre,paños,sueloVestibulo=null,nombre=`Losa de
 export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
   if(torre.id==='C')return crearPiso1C(torre,objetosSeleccionables,capaEtiquetas);
   const grupo=new THREE.Group(); grupo.name=`Piso 1 - Torre ${torre.id}`;
+  const pisoBlancoOnce=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.88});
+  const plantaOnce=new THREE.Group();
+  plantaOnce.name='Planta abierta del undécimo piso';
+  const plantaDecima=new THREE.Group();
+  plantaDecima.name='Planta abierta del décimo piso';
+  const plantaOctava=new THREE.Group();
+  plantaOctava.name='Planta abierta del octavo piso';
   const plantaAbierta=new THREE.Group();
   plantaAbierta.name='Planta abierta del séptimo piso';
   const tabiquesSexto=new THREE.Group();
@@ -54,6 +67,7 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
   const muroCuarto=new THREE.Group();
   muroCuarto.name='Muro liso en L del cuarto piso';
   const suelosCuarto=new Map();
+  const suelosPasadizo=new Map();
   const segundoA=torre.id==='A'?new THREE.Group():null;
   if(segundoA){
     segundoA.name='Piso 2 - Torre A';
@@ -73,7 +87,13 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
   const finGris=finVentana+1.6;
   const finPaso=finGris+1.1/CONFIG.escalaLongitudinalCampus;
   const profundidadAcceso=1.5;
-  const ejePosteriorB=posicionZ(-25)-avanceDerecha+1.25;
+  const zExteriorB=posicionZ(-25)-avanceDerecha+1.25-.15;
+  const bordeAmpliadoB=zExteriorB-1.7;
+  const ejePosteriorB=bordeAmpliadoB+.15;
+  const bordeEstePosteriorB=w/2+.3;
+  const ejeFachadaPasilloB=w/2-(.166+.025/2);
+  const topicoA=AMBIENTES.A.find(a=>a.id==='a-topico');
+  const inicioPuenteAdmision=CONFIG.torres.A.z-torre.z+topicoA.z+topicoA.fondo/2+.2;
   // Base maciza elevada: la cara superior queda a la cota de llegada de las escaleras.
   const baseInferior=.08,superficie=CONFIG.baseY+.01;
   const base={y:(baseInferior+superficie)/2,
@@ -121,12 +141,8 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
         ancho:anchoColumna,alto:CONFIG.altoPiso,fondo:fondoColumna,color:colorColumnasPasillo});
       soporteLateral.userData.conservarForma=true;
       soporteLateral.name='Columna frontal junto al jardín - Torre B';
-      const soportePasillo=soporteLateral.clone();
-      soportePasillo.name='Segunda columna del pasillo - Torre B';
-      soportePasillo.position.x=-3.4;
-      grupo.add(soportePasillo);
       const inicioMuro=inicioMuroJardinB,finMuro=finMuroJardinB,altoMuro=4.4;
-      const muro={x:w/2+.15,z:(inicioMuro+finMuro)/2,largo:finMuro-inicioMuro};
+      const muro={x:ejeFachadaPasilloB,z:(inicioMuro+finMuro)/2,largo:finMuro-inicioMuro};
       const inicioVano=-14.35,altoVano=2.85;
       const anchoVano=4.6/CONFIG.escalaLongitudinalCampus;
       // La fachada se compacta en Z; dimensionar el vidrio en el espacio final.
@@ -143,7 +159,7 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
       const inicioVentanal=-21,finVentanal=inicioVano;
       const espesorTabique=.12,profundidadTabique=2.8;
       const paredInterior={y:CONFIG.baseY+altoMuro/2,alto:altoMuro,color:'#ffffff'};
-      const caraFachada=w/2;
+      const caraFachada=muro.x-.15;
       const ejeRecto=finVentanal-1.6,ejeL=inicioVentanal-.25;
       for(const eje of [ejeRecto,ejeL]){
         bloque(grupo,{...paredInterior,x:caraFachada-profundidadTabique/2,z:eje,
@@ -155,17 +171,20 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
         .name='Retorno en L frente al jardín de la biblioteca';
       const antepecho=.46,dintel=2.7;
       const esquinaAula=ejePosteriorB+.15;
-      bloque(grupo,{x:muro.x,y:CONFIG.baseY+altoMuro/2,z:(esquinaAula+inicioMuro)/2,
+      bloque(grupo,{x:bordeEstePosteriorB-.15,y:CONFIG.baseY+altoMuro/2,z:(esquinaAula+inicioMuro)/2,
         ancho:.3,alto:altoMuro,fondo:inicioMuro-esquinaAula,color:'#40444c'}).name='Cierre gris del aula junto al jardín';
       for(const [desde,hasta,base,tope=altoMuro] of [[inicioMuro,inicioVentana,0],
         [inicioVentana,finVentana,0,antepecho],[inicioVentana,finVentana,dintel],
-        [finVentana,finGris,0],[finGris,inicioVentanal,0],[inicioVentanal,finVentanal,altoVano],
+        [finVentana,finGris,0],[finGris,inicioPuenteAdmision,0],[inicioPuenteAdmision,inicioVentanal,0],[inicioVentanal,finVentanal,altoVano],
         [inicioVano,finVano,altoVano],[finVano,finMuro,0]]){
-        bloque(grupo,{x:muro.x,y:CONFIG.baseY+(base+tope)/2,z:(desde+hasta)/2,
+        bloque(grupo,{x:hasta<=inicioPuenteAdmision?bordeEstePosteriorB-.15:muro.x,y:CONFIG.baseY+(base+tope)/2,z:(desde+hasta)/2,
           ancho:.3,alto:tope-base,fondo:hasta-desde,color:hasta<=finGris?'#40444c':'#45474e'}).name='Pared lateral del nuevo jardín de Torre B';
       }
+      const caraInteriorPosterior=bordeEstePosteriorB-.3;
+      bloque(grupo,{x:(caraFachada+caraInteriorPosterior)/2,y:CONFIG.baseY+altoMuro/2,z:inicioPuenteAdmision-.15,
+        ancho:caraInteriorPosterior-caraFachada,alto:altoMuro,fondo:.3,color:'#45474e'});
       for(const rotacion of [Math.PI/2,-Math.PI/2]){
-        const huecos=[[inicioMuro,finGris,0,altoMuro],[inicioVentanal,finVentanal,0,altoVano],
+        const huecos=[[inicioMuro,inicioPuenteAdmision,0,altoMuro],[inicioVentanal,finVentanal,0,altoVano],
           [inicioVano,finVano,0,altoVano]].map(([desde,hasta,base,tope])=>{
           const limites=[desde,hasta].map(v=>(muro.z-v)*Math.sin(rotacion)).sort((a,b)=>a-b);
           return [...limites,base,tope];
@@ -174,7 +193,7 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
       }
       const ventana=new THREE.Group(),altoVentana=dintel-antepecho,perfil=.065;
       ventana.name='Ventana esmerilada del aula junto a la reja';
-      ventana.position.set(muro.x+.06,CONFIG.baseY+antepecho,(inicioVentana+finVentana)/2);
+      ventana.position.set(bordeEstePosteriorB-.15+.06,CONFIG.baseY+antepecho,(inicioVentana+finVentana)/2);
       ventana.rotation.y=Math.PI/2;grupo.add(ventana);
       const esmerilado=new THREE.MeshStandardMaterial({color:'#bbcecb',transparent:true,opacity:.85,roughness:.82});
       bloque(ventana,{y:altoVentana/2,ancho:anchoVentana-2*perfil,alto:altoVentana-2*perfil,
@@ -256,7 +275,7 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
       const bordeVidrio=zona.grupo.position.z-zona.fondo/2-ENSANCHE_POR_FILA;
       const largoAcceso=bordeVidrio-finMuroJardinB;
       const centroPuerta=largoAcceso/2-.82,anchoPuerta=1.48,altoPuerta=2.65;
-      const acceso=paredConPuerta(grupo,{x:w/2+.15,z:(bordeVidrio+finMuroJardinB)/2,
+      const acceso=paredConPuerta(grupo,{x:ejeFachadaPasilloB,z:(bordeVidrio+finMuroJardinB)/2,
         largo:largoAcceso,baseY:CONFIG.baseY,alto:4.4,rotacion:Math.PI/2,
         puertaCentro:centroPuerta,anchoPuerta,altoPuerta,
         colorMuro:'#59616a',colorMarco:'#94999b',colorPuerta:'#33373e',
@@ -272,7 +291,6 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
       const torreA=CONFIG.torres.A,topico=AMBIENTES.A.find(a=>a.id==='a-topico');
       const llegadaPuente=torreA.x+(topico.x-topico.ancho/2)*torreA.ancho/16-.15-anchoPasilloOesteA-torre.x;
       const ejePuente=zona.grupo.position.z,semianchoPuente=1.9;
-      const inicioPuenteAdmision=torreA.z-torre.z+topico.z+topico.fondo/2+.2;
       const ejesPasarelas=[ejePuente,inicioPuenteAdmision+semianchoPuente];
       const lateral={x:x-ancho/2,z:(finGris+limiteEscalera)/2,largo:limiteEscalera-finGris};
       const inicioPiso=lateral.x-.15,finPiso=w/2;
@@ -281,56 +299,343 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
       const franja=vestibulo.grupo.getObjectByName('Franja oscura frente a las puertas');
       const mitadCentro=vestibulo.suelo.geometry.parameters.depth/2;
       const mitadVestibulo=mitadCentro+franja.geometry.parameters.depth;
-      function pañosDelPaso(izq,der,semiancho){
+      function pañosDelPaso(izq,der,semiancho,eje=ejePuente){
         return [
-          [izq,der,ejePuente-semiancho,ejePuente-mitadCentro,franja.material],
-          [izq,der,ejePuente-mitadCentro,ejePuente+mitadCentro,vestibulo.suelo.material],
-          [izq,der,ejePuente+mitadCentro,ejePuente+semiancho,franja.material]
+          [izq,der,eje-semiancho,eje-mitadCentro,franja.material[2]],
+          [izq,der,eje-mitadCentro,eje+mitadCentro,vestibulo.suelo.material[2]],
+          [izq,der,eje+mitadCentro,eje+semiancho,franja.material[2]]
         ];
       }
-      // El descanso y el vestíbulo ya tienen suelo. Los paños nuevos llegan a sus bordes.
-      crearLosaSegundo(grupo,torre,[
-        [inicioPiso,finPiso,ejePosteriorB-.15,limiteEscalera],
-        [inicioPiso,oesteNucleo,limiteEscalera,finElevadores],
-        [esteNucleo,w/2,limiteEscalera,ejePuente-mitadVestibulo],
-        ...pañosDelPaso(esteNucleo,w/2,mitadVestibulo),
-        [esteNucleo,w/2,ejePuente+mitadVestibulo,finElevadores],
-        [inicioPiso,finPiso,finElevadores,frenteLosa]
-      ],vestibulo.suelo);
+      // Muros del sector frontal del segundo piso, entre los ascensores y la columna del jardín.
+      const espesorTabique=.16;
+      const xLateral=esteNucleo-espesorTabique/2;
+      const zColumna=34.6-torre.z;
+      const tramoFrontal=frenteLosa-finElevadores;
+      const zDivisionFrontal=finElevadores+tramoFrontal*.67;
+      const anchoSoporteVidriera=1.2;
+      const soporteVidriera=bloque(grupo,{x:inicioPiso+anchoSoporteVidriera/2,z:zDivisionFrontal,
+        y:superficie+CONFIG.altoPiso/2,ancho:anchoSoporteVidriera,alto:CONFIG.altoPiso,
+        fondo:anchoSoporteVidriera/CONFIG.escalaLongitudinalCampus,material:grisFachada});
+      soporteVidriera.name='Segunda columna del pasillo - Torre B';
+      soporteVidriera.userData.conservarForma=true;
+      const segundoB=new THREE.Group();
+      segundoB.name='Piso 2 - Torre B';
+      grupo.add(segundoB);
+      const tabique={y:cotaPiso(2)+CONFIG.altoPiso/2,alto:CONFIG.altoPiso,color:'#f4f4f2'};
+      // Cada planta incorpora su tramo, desde la losa hasta la coronación de sus muros.
+      bloque(segundoB,{x:(esteNucleo+finPiso)/2,y:tabique.y,z:(zColumna+frenteLosa)/2,
+        ancho:finPiso-esteNucleo,alto:tabique.alto,fondo:frenteLosa-zColumna,material:grisFachada})
+        .name='Columna de esquina del jardín ampliado junto a Torre B';
+      const interiorFrontalB=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.86});
+      const carasFrontalB=Array(6).fill(grisFachada);
+      carasFrontalB[5]=interiorFrontalB;
+      bloque(segundoB,{x:(inicioPiso+esteNucleo)/2,y:tabique.y,z:frenteLosa-espesorTabique/2,
+        ancho:esteNucleo-inicioPiso,alto:tabique.alto,fondo:espesorTabique,material:carasFrontalB})
+        .name='Muro frontal desde la columna hasta la esquina · B2';
+      const caraInteriorLateral=xLateral-espesorTabique/2;
+      // Los extremos comparten el eje izquierdo; sólo el tramo entre retornos llega al pasadizo.
+      const ejeInterior=xLateral-1.45;
+      const mitadTabique=espesorTabique/2;
+      const zInicioRetorno=finElevadores+tramoFrontal*.285,zFinRetorno=finElevadores+tramoFrontal*.495;
+      const centroNucleo=torre.z+zona.grupo.position.z;
+      const finNucleoCompactado=finElevadores+ajustarZ(centroNucleo,torre.x+x)-centroNucleo;
+      // El vestíbulo se traslada en bloque al compactar el campus. Su encuentro con la escalera se mide en esa misma planta.
+      const inicioCierre=ajustarZ(torre.z+limiteEscalera,torre.x+inicioPiso)-ajustarZ(centroNucleo,torre.x+x);
+      const bordePasillo=mitadVestibulo-.125;
+      const altoCierre=entrepisoA-espesorLosaPlanta,espesorCierre=.06;
+      for(const [inicio,fin] of [[inicioCierre,-bordePasillo],[bordePasillo,zona.fondo/2+ENSANCHE_POR_FILA+.11]]){
+        const cierre=bloque(vestibulo.grupo,{x:inicioPiso-x+espesorCierre/2,y:altoCierre/2,z:(inicio+fin)/2,
+          ancho:espesorCierre,alto:altoCierre,fondo:fin-inicio,material:grisFachada});
+        cierre.name='Cierre exterior junto al pasillo de elevadores · B2';
+        for(const numero of [3,4,5,6,7,8,9,10,11]){
+          const copia=cierre.clone();
+          copia.name=`Cierre exterior junto al pasillo de elevadores · B${numero}`;
+          zona.niveles.get(numero).grupo.add(copia);
+        }
+      }
+      const ejeVidrieraB=inicioPiso+.045;
+      const anchoPaño=soporteVidriera.geometry.parameters.depth;
+      const carasPaño=Array(6).fill(grisFachada);
+      carasPaño[0]=interiorFrontalB;
+      bloque(segundoB,{x:inicioPiso+mitadTabique,y:tabique.y,z:zDivisionFrontal,
+        ancho:espesorTabique,alto:tabique.alto,fondo:anchoPaño,material:carasPaño})
+        .name='Paño central entre vidrieras · B2';
+      for(const [inicio,fin] of [[finNucleoCompactado,zDivisionFrontal-anchoPaño/2],
+        [zDivisionFrontal+anchoPaño/2,frenteLosa-espesorTabique]]){
+        crearVidrieraFachada(segundoB,torre,ejeVidrieraB,inicio,fin,cotaPiso(2),tabique.alto);
+      }
+      const finDivision=ejeInterior+mitadTabique;
+      bloque(segundoB,{...tabique,x:(inicioPiso+espesorTabique+finDivision)/2,z:zDivisionFrontal,
+        ancho:finDivision-inicioPiso-espesorTabique,fondo:espesorTabique}).name='División transversal frontal · B2';
+      for(const [eje,desde,hasta] of [
+        [ejeInterior,finNucleoCompactado,zInicioRetorno-mitadTabique],
+        [xLateral,zInicioRetorno+mitadTabique,zFinRetorno-mitadTabique]
+      ]){
+        bloque(segundoB,{...tabique,x:eje,z:(desde+hasta)/2,ancho:espesorTabique,fondo:hasta-desde})
+          .name='Muro lateral hasta la columna frontal · B2';
+      }
+      for(const [eje,desde,hasta,zPuerta] of [
+        [ejeInterior,zFinRetorno+mitadTabique,zDivisionFrontal-mitadTabique,zDivisionFrontal-2.25],
+        [xLateral,zDivisionFrontal,zColumna,zDivisionFrontal+1.55]
+      ]){
+        const centro=(desde+hasta)/2,anchoPuerta=1.3;
+        const accesoAzulB=paredConPuerta(segundoB,{x:eje,z:centro,largo:hasta-desde,rotacion:Math.PI/2,
+          baseY:cotaPiso(2),alto:tabique.alto,espesor:espesorTabique,puertaCentro:centro-zPuerta,
+          anchoPuerta,altoPuerta:2.35,colorMuro:tabique.color,colorMarco:'#24477d',colorPuerta:'#104da5',
+          manijaPalanca:true,visorVertical:true,interactiva:true});
+        accesoAzulB.name='Acceso azul desde el pasadizo · B2';
+        const hoja=accesoAzulB.children.find(o=>o.userData.puertaInteractiva);
+        const zMundo=torre.z+zPuerta,xMundo=torre.x+eje;
+        hoja.scale.x=(ajustarZ(zMundo+anchoPuerta/2,xMundo)-ajustarZ(zMundo-anchoPuerta/2,xMundo))/anchoPuerta;
+      }
+      for(const zRetorno of [zInicioRetorno,zFinRetorno]){
+        bloque(segundoB,{...tabique,x:(ejeInterior+xLateral)/2,z:zRetorno,
+          ancho:xLateral-ejeInterior+espesorTabique,fondo:espesorTabique}).name='Retorno del muro lateral · B2';
+      }
+      bloque(segundoB,{...tabique,x:esteNucleo-.82,z:zDivisionFrontal-.35,ancho:1.64,fondo:2.05})
+        .name='Pilar en el cruce de paredes · B2';
+      // Sector posterior, desde el cruce del puente hasta el borde de la escalera.
+      const zPuenteAdmision=inicioPuenteAdmision+2*semianchoPuente;
+      const medioEspesor=espesorTabique/2;
+      const zArranque=zPuenteAdmision+medioEspesor,zTermino=limiteEscalera-medioEspesor;
+      const xQuiebre=THREE.MathUtils.lerp(inicioPiso,esteNucleo,.72);
+      const xTramoFinal=THREE.MathUtils.lerp(inicioPiso,esteNucleo,.87);
+      const zQuiebre=THREE.MathUtils.lerp(zArranque,zTermino,.41);
+      const xRecuadro=THREE.MathUtils.lerp(inicioPiso,esteNucleo,.895);
+      const zRecuadro=THREE.MathUtils.lerp(zArranque,zTermino,.10);
+      function muroPosteriorB(izq,der,desde,hasta,nombre,material){
+        bloque(segundoB,{...tabique,x:(izq+der)/2,z:(desde+hasta)/2,
+          ancho:der-izq,fondo:hasta-desde,material}).name=nombre+' · B2';
+      }
+      for(const z of [zArranque,zTermino]){
+        muroPosteriorB(inicioPiso,esteNucleo,z-medioEspesor,z+medioEspesor,'Muro transversal posterior',[interiorFrontalB,grisFachada,interiorFrontalB,interiorFrontalB,interiorFrontalB,interiorFrontalB]);
+      }
+      const desde=zArranque+medioEspesor,hasta=zTermino-medioEspesor;
+      const largoMuroEsquina=2.8;
+      bloque(segundoB,{x:inicioPiso+medioEspesor,y:tabique.y,z:desde+largoMuroEsquina/2,
+        ancho:espesorTabique,alto:tabique.alto,fondo:largoMuroEsquina,material:carasPaño})
+        .name='Muro corto del borde oeste junto al pasadizo · B2';
+      crearVidrieraFachada(segundoB,torre,ejeVidrieraB,desde+largoMuroEsquina,hasta,cotaPiso(2),tabique.alto);
+      const finPrimerTramo=zQuiebre-medioEspesor;
+      const centroPrimerTramo=(desde+finPrimerTramo)/2;
+      const realceAccesoAzul=.22;
+      const accesoElevado=new THREE.Group();
+      accesoElevado.name='Acceso elevado del aula · B2';
+      const alturaEscalon=realceAccesoAzul/2,huellaEscalon=.32;
+      bloque(accesoElevado,{x:esteNucleo+huellaEscalon/2,z:(zRecuadro+zQuiebre)/2,
+        y:cotaPiso(2)+alturaEscalon/2,ancho:huellaEscalon,alto:alturaEscalon,
+        fondo:zQuiebre-zRecuadro,material:acabadoFranjasElevadores}).name='Escalón junto a la rampa · B2';
+      const inicioRampa=xTramoFinal+medioEspesor;
+      const anchoRampa=esteNucleo-inicioRampa;
+      const fondoRampa=anchoRampa*3.4/CONFIG.escalaLongitudinalCampus;
+      const perfilRampa=new THREE.Shape();
+      perfilRampa.moveTo(0,0);
+      perfilRampa.lineTo(-fondoRampa,0);
+      perfilRampa.lineTo(0,realceAccesoAzul);
+      perfilRampa.closePath();
+      const geometriaRampa=new THREE.ExtrudeGeometry(perfilRampa,{depth:anchoRampa,bevelEnabled:false});
+      geometriaRampa.rotateY(Math.PI/2);
+      const rampa=new THREE.Mesh(geometriaRampa,new THREE.MeshStandardMaterial({color:'#8a8c90',roughness:.9}));
+      rampa.name='Rampa ploma del acceso azul · B2';
+      rampa.position.set(inicioRampa,cotaPiso(2),zQuiebre);
+      rampa.receiveShadow=true;
+      rampa.castShadow=true;
+      accesoElevado.add(rampa);
+      const baranda=new THREE.Group();
+      baranda.name='Baranda lateral de la rampa · B2';
+      baranda.position.set(esteNucleo-.05,cotaPiso(2),zQuiebre);
+      baranda.userData.extremosRampa={
+        sur:{x:0,y:realceAccesoAzul,z:0},
+        norte:{x:0,y:0,z:fondoRampa}
+      };
+      accesoElevado.add(baranda);
+      const aceroBaranda=new THREE.MeshStandardMaterial({color:'#adb5ba',metalness:.62,roughness:.36});
+      const alturaPasamanos=.95;
+      const tramosBaranda=Math.ceil(fondoRampa*CONFIG.escalaLongitudinalCampus/1.3);
+      for(let i=0;i<=tramosBaranda;i++){
+        const z=THREE.MathUtils.lerp(.04,fondoRampa-.04,i/tramosBaranda);
+        const nivelPoste=realceAccesoAzul*(1-z/fondoRampa);
+        bloque(baranda,{x:0,z,y:nivelPoste+alturaPasamanos/2,ancho:.045,
+          alto:alturaPasamanos,fondo:.045,material:aceroBaranda});
+      }
+      for(const altura of [.48,alturaPasamanos]){
+        const tubo=bloque(baranda,{x:0,z:fondoRampa/2,y:realceAccesoAzul/2+altura,
+          ancho:.055,alto:.05,fondo:Math.hypot(fondoRampa,realceAccesoAzul),material:aceroBaranda});
+        tubo.rotation.x=Math.atan2(realceAccesoAzul,fondoRampa);
+      }
+      // Distribución del extremo posterior, al otro lado del puente de Admisión.
+      const zBordePaso=inicioPuenteAdmision-medioEspesor;
+      const xCabecera=finPiso-medioEspesor;
+      const anchoSector=esteNucleo-medioEspesor-inicioPiso;
+      const fondoSector=zBordePaso-zExteriorB;
+      const zTabiqueCorto=zExteriorB+.76*fondoSector;
+      const zLineaInterior=zExteriorB+.33*fondoSector-1.1;
+      const xFilaInicio=inicioPiso+.17*anchoSector;
+      const xFilaFin=inicioPiso+.36*anchoSector;
+      const xDivision=(xFilaFin+xCabecera)/2;
+      const semiEntrada=.085*anchoSector;
+      const xInferior=xDivision-medioEspesor-profundidadCabinaB,xSuperior=xDivision+semiEntrada;
+      // El acabado ocupa la cara superior de la misma losa y sigue cada quiebre del pasadizo.
+      function tramoPasadizo(desde,hasta,bordeAula){
+        return [[inicioPiso,bordeAula,desde,hasta],
+          [bordeAula,finPiso,desde,hasta,acabadoFranjasElevadores]];
+      }
+      const xMuroUrinarios=inicioPiso+.26*anchoSector;
+      const zEntradaCuartos=zExteriorB+.76*fondoSector;
+      function crearSuelo(planta,pañosAulas,inicioRetorno=zInicioRetorno,finRetorno=zFinRetorno,pañosFrente){
+        crearLosaSegundo(planta,torre,[
+          [inicioPiso,xMuroUrinarios,bordeAmpliadoB,zLineaInterior],
+          [xMuroUrinarios,xFilaFin,bordeAmpliadoB,zLineaInterior,acabadoFranjasElevadores],
+          [inicioPiso,xFilaInicio,zLineaInterior,zBordePaso],
+          [inicioPiso,xFilaInicio,zBordePaso,inicioPuenteAdmision,acabadoFranjasElevadores],
+          [xFilaInicio,xFilaFin,zLineaInterior,zEntradaCuartos],
+          [xFilaInicio,xFilaFin,zEntradaCuartos,inicioPuenteAdmision,acabadoFranjasElevadores],
+          [xFilaFin,bordeEstePosteriorB,bordeAmpliadoB,inicioPuenteAdmision,acabadoFranjasElevadores],
+          ...pañosDelPaso(inicioPiso,finPiso,semianchoPuente,inicioPuenteAdmision+semianchoPuente),
+          [inicioPiso,finPiso,zPuenteAdmision,zArranque,acabadoFranjasElevadores],
+          ...pañosAulas,
+          [inicioPiso,oesteNucleo,limiteEscalera,ejePuente-mitadVestibulo,grisFachada],
+          ...pañosDelPaso(inicioPiso,oesteNucleo,mitadVestibulo),
+          [inicioPiso,oesteNucleo,ejePuente+mitadVestibulo,finElevadores,grisFachada],
+          [esteNucleo,finPiso,limiteEscalera,ejePuente-mitadVestibulo,acabadoFranjasElevadores],
+          ...pañosDelPaso(esteNucleo,finPiso,mitadVestibulo),
+          [esteNucleo,finPiso,ejePuente+mitadVestibulo,finElevadores,acabadoFranjasElevadores],
+          // El núcleo se desplaza entero. Hasta su pared posterior solo hay piso a los lados.
+          [inicioPiso,oesteNucleo,finElevadores,finNucleoCompactado,grisFachada],
+          [esteNucleo,finPiso,finElevadores,finNucleoCompactado,acabadoFranjasElevadores],
+          ...(pañosFrente??[
+          ...tramoPasadizo(finNucleoCompactado,inicioRetorno,ejeInterior),
+          ...tramoPasadizo(inicioRetorno,finRetorno,xLateral),
+          ...tramoPasadizo(finRetorno,zDivisionFrontal,ejeInterior),
+          ...tramoPasadizo(zDivisionFrontal,frenteLosa,xLateral)])
+        ].map(([izq,der,desde,hasta,superior,realce,cantoEste])=>[izq,der,desde,hasta,superior,izq===inicioPiso?grisFachada:null,desde===bordeAmpliadoB?grisFachada:null,cantoEste??((der===bordeEstePosteriorB || der===finPiso)?grisFachada:null),hasta===frenteLosa?grisFachada:null,realce]),vestibulo.suelo);
+      }
+      function muroEnX(izq,der,zMuro){
+        muroPosteriorB(izq,der,zMuro-medioEspesor,zMuro+medioEspesor,'Tabique posterior transversal');
+      }
+      function muroEnZ(xMuro,inicio,fin){
+        muroPosteriorB(xMuro-medioEspesor,xMuro+medioEspesor,inicio,fin,'Tabique posterior longitudinal');
+      }
+      bloque(segundoB,{x:inicioPiso+medioEspesor,y:tabique.y,z:(bordeAmpliadoB+zBordePaso+medioEspesor)/2,
+        ancho:espesorTabique,alto:tabique.alto,fondo:zBordePaso+medioEspesor-bordeAmpliadoB,
+        material:[grisFachada,grisFachada,grisFachada,grisFachada,interiorFrontalB,grisFachada]})
+        .name='Cerramiento exterior oeste del sector posterior · B2';
+      const inicioFrente=inicioPiso+espesorTabique,finFrente=xFilaInicio+medioEspesor;
+      const largoFrente=finFrente-inicioFrente;
+      const accesoLateral=paredConPuerta(segundoB,{x:(inicioFrente+finFrente)/2,z:zBordePaso,
+        largo:largoFrente,baseY:cotaPiso(2),alto:tabique.alto,espesor:espesorTabique,
+        puertaCentro:.11*largoFrente,anchoPuerta:.44*largoFrente,altoPuerta:2.35,
+        colorMuro:tabique.color,colorMarco:'#101d39',colorPuerta:'#102451',
+        colorTirador:'#a7afb8',interactiva:true});
+      accesoLateral.children.find(o=>o.userData.puertaInteractiva).name='Puerta azul del cuarto lateral · B2';
+      muroEnX(xFilaFin-medioEspesor,xInferior+medioEspesor,zBordePaso);
+      muroEnX(xSuperior-medioEspesor,xCabecera-medioEspesor,zBordePaso);
+      bloque(segundoB,{x:(xCabecera-medioEspesor+bordeEstePosteriorB)/2,y:tabique.y,
+        z:(bordeAmpliadoB+espesorTabique+zBordePaso+medioEspesor)/2,ancho:bordeEstePosteriorB-xCabecera+medioEspesor,
+        alto:tabique.alto,fondo:zBordePaso+medioEspesor-bordeAmpliadoB-espesorTabique,
+        material:[grisFachada,interiorFrontalB,grisFachada,grisFachada,grisFachada,grisFachada]});
+      muroEnX(xInferior-medioEspesor,xSuperior+medioEspesor,zTabiqueCorto);
+      for(const extremo of [xFilaInicio,xFilaFin])muroEnZ(extremo,zLineaInterior+medioEspesor,zBordePaso-medioEspesor);
+      muroEnZ(xDivision,bordeAmpliadoB+espesorTabique,zTabiqueCorto-medioEspesor);
+      muroEnX(inicioPiso+espesorTabique,inicioPiso+.46*anchoSector,zLineaInterior);
+      muroEnZ(xMuroUrinarios,bordeAmpliadoB+espesorTabique,zLineaInterior-medioEspesor);
+      const inicioUrinarios=xMuroUrinarios+medioEspesor;
+      const finUrinarios=inicioPiso+.46*anchoSector;
+      crearUrinariosB(segundoB,inicioUrinarios,finUrinarios,cotaPiso(2),zLineaInterior-medioEspesor);
+      const finFilaCuatro=inicioUrinarios+(finUrinarios-inicioUrinarios)*4/3;
+      const zMuroOpuesto=bordeAmpliadoB+medioEspesor;
+      const izqPosterior=inicioPiso+espesorTabique;
+      bloque(segundoB,{x:(izqPosterior+bordeEstePosteriorB)/2,y:tabique.y,z:zMuroOpuesto,
+        ancho:bordeEstePosteriorB-izqPosterior,alto:tabique.alto,fondo:espesorTabique,
+        material:[grisFachada,grisFachada,grisFachada,grisFachada,interiorFrontalB,grisFachada]})
+        .name='Fachada posterior continua · B2';
+      crearUrinariosB(segundoB,inicioUrinarios,finFilaCuatro,cotaPiso(2),zMuroOpuesto+medioEspesor,4,0);
+      crearCabinasHombresB(segundoB,xDivision-medioEspesor,cotaPiso(2),bordeAmpliadoB+.08,zTabiqueCorto-medioEspesor);
+      const inicioBaños=zTabiqueCorto+medioEspesor,finBaños=zBordePaso-medioEspesor;
+      const margenLavadero=.06;
+      const inicioLavadero=zLineaInterior+medioEspesor+margenLavadero;
+      const finLavadero=zBordePaso-medioEspesor-margenLavadero;
+      const centroBaños=(inicioBaños+finBaños)/2;
+      const blancoIcono=new THREE.MeshBasicMaterial({color:'#ffffff'});
+      for(const [xBaño,lado] of [[xInferior,1],[xSuperior,-1]]){
+        const hombres=lado===1;
+        const paredBaño=paredConPuerta(segundoB,{x:xBaño,z:centroBaños,rotacion:lado*Math.PI/2,
+          baseY:cotaPiso(2),alto:tabique.alto,largo:finBaños-inicioBaños,espesor:espesorTabique,
+          anchoPuerta:.98,altoPuerta:2.2,
+          colorMuro:tabique.color,colorMarco:'#c6cacd',colorPuerta:'#ffffff',manijaPalanca:true,interactiva:true});
+        paredBaño.name=hombres?'Baño de hombres · B2':'Baño de mujeres · B2';
+        const hoja=paredBaño.children.find(o=>o.userData.puertaInteractiva);
+        hoja.name='Puerta blanca · '+paredBaño.name;
+        const placaBaño=bloque(hoja,{x:.49,y:1.62,z:.062,ancho:.28,alto:.32,fondo:.02,color:'#124c9a'});
+        placaBaño.name='Señal · '+paredBaño.name;
+        const cabeza=new THREE.Mesh(new THREE.CircleGeometry(.024,20),blancoIcono);
+        cabeza.position.set(0,.089,.012);placaBaño.add(cabeza);
+        const silueta=new THREE.Shape();
+        const cadera=hombres?.041:.065;
+        const puntos=[[-.027,.055],[.027,.055],[.041,.044],[.064,-.015],[.048,-.021],
+          [.027,.019],[cadera,-.047],[.032,-.047],[.027,-.115],[.009,-.115],[.005,-.048],
+          [-.005,-.048],[-.009,-.115],[-.027,-.115],[-.032,-.047],[-cadera,-.047],
+          [-.027,.019],[-.048,-.021],[-.064,-.015],[-.041,.044]];
+        silueta.moveTo(...puntos[0]);
+        for(const punto of puntos.slice(1))silueta.lineTo(...punto);
+        silueta.closePath();
+        const cuerpo=new THREE.Mesh(new THREE.ShapeGeometry(silueta),blancoIcono);
+        cuerpo.position.z=.012;placaBaño.add(cuerpo);
+      }
+      const inicioCuarto=xFilaInicio+medioEspesor,finCuarto=xFilaFin-medioEspesor;
+      muroEnX(inicioCuarto,finCuarto,zExteriorB+.46*fondoSector);
+      const anchoAcceso=finCuarto-inicioCuarto;
+      const paredCuarto=paredConPuerta(segundoB,{x:(inicioCuarto+finCuarto)/2,z:zEntradaCuartos,
+        largo:anchoAcceso,baseY:cotaPiso(2),alto:tabique.alto,espesor:espesorTabique,
+        puertaCentro:anchoAcceso*.18,anchoPuerta:anchoAcceso*.55,altoPuerta:2.35,
+        colorMuro:tabique.color,colorMarco:'#c6cacd',colorPuerta:'#ffffff',manijaPalanca:true,interactiva:true});
+      paredCuarto.name='Acceso al cuarto del sector posterior · B2';
+      paredCuarto.children.find(o=>o.userData.puertaInteractiva).name='Puerta blanca del cuarto posterior · B2';
       const pasarelas=new THREE.Group();
       pasarelas.name='Pasadizo y puentes A-B · Piso 2';
       grupo.add(pasarelas);
-      crearLosaSegundo(pasarelas,torre,[
-        ...pañosDelPaso(w/2,llegadaPuente,semianchoPuente),
-        [w/2,llegadaPuente,inicioPuenteAdmision,inicioPuenteAdmision+2*semianchoPuente]
-      ],vestibulo.suelo,'Tableros de los puentes A-B');
+      const puenteElevadores=new THREE.Group();
+      puenteElevadores.name='Puente frente a los elevadores';
+      pasarelas.add(puenteElevadores);
+      crearLosaSegundo(puenteElevadores,torre,pañosDelPaso(w/2,llegadaPuente,semianchoPuente),
+        vestibulo.suelo,'Tablero del puente de elevadores');
+      crearLosaSegundo(pasarelas,torre,pañosDelPaso(w/2,llegadaPuente,semianchoPuente,inicioPuenteAdmision+semianchoPuente),
+        vestibulo.suelo,'Tableros de los puentes A-B');
       const nivelPuente=cotaPiso(2),espesorPretil=.16,altoPretil=.94;
       const blancoPretil=new THREE.MeshStandardMaterial({color:'#f4f4f2',roughness:.86});
       const metalPasamanos=new THREE.MeshStandardMaterial({color:'#c5cbce',metalness:.55,roughness:.35});
-      function pretil(x1,z1,x2,z2,intervalos,caraExterior){
+      function pretil(x1,z1,x2,z2,intervalos,caraExterior,padre=pasarelas){
         const dx=x2-x1,dz=z2-z1,largo=dx+dz;
         const centro={x:(x1+x2)/2,z:(z1+z2)/2};
         const caras=Array(6).fill(blancoPretil);
         if(caraExterior!==undefined)caras[caraExterior]=grisFachada;
-        bloque(pasarelas,{...centro,y:nivelPuente+altoPretil/2,
+        bloque(padre,{...centro,y:nivelPuente+altoPretil/2,
           ancho:dx||espesorPretil,alto:altoPretil,fondo:dz||espesorPretil,material:caras})
           .name='Pretil blanco de la pasarela';
+        if(intervalos===0)return;
         const baseMetal=nivelPuente+altoPretil,altoPoste=.22;
         for(let i=0;i<=intervalos;i++){
           const t=(.08+i*(largo-.16)/intervalos)/largo;
-          bloque(pasarelas,{x:x1+t*dx,z:z1+t*dz,y:baseMetal+altoPoste/2,
+          bloque(padre,{x:x1+t*dx,z:z1+t*dz,y:baseMetal+altoPoste/2,
             ancho:.045,alto:altoPoste,fondo:.045,material:metalPasamanos})
             .name='Soporte del pasamanos de la pasarela';
         }
-        bloque(pasarelas,{...centro,y:baseMetal+altoPoste+.03,
+        bloque(padre,{...centro,y:baseMetal+altoPoste+.03,
           ancho:dx||.09,alto:.06,fondo:dz||.09,material:metalPasamanos})
           .name='Pasamanos de la pasarela';
       }
       for(const eje of ejesPasarelas){
         for(const lado of [-1,1]){
           const zBorde=eje+lado*(semianchoPuente-espesorPretil/2);
-          pretil(w/2,zBorde,llegadaPuente,zBorde,6,lado>0?4:5);
+          pretil(w/2,zBorde,llegadaPuente,zBorde,6,lado>0?4:5,eje===ejePuente?puenteElevadores:pasarelas);
         }
+      }
+      const pretilesB=new THREE.Group();
+      pretilesB.name='Muros de los pasadillos exteriores · Torre B · Piso 2';
+      segundoB.add(pretilesB);
+      const xPretilB=finPiso-espesorPretil/2;
+      for(const [desdeB,hastaB] of [[zPuenteAdmision,ejePuente-semianchoPuente],[ejePuente+semianchoPuente,zColumna]]){
+        pretil(xPretilB,desdeB,xPretilB,hastaB,Math.ceil((hastaB-desdeB)/2),0,pretilesB);
       }
       const xBorde=llegadaPuente+espesorPretil/2;
       const inicioMuroJardin=inicioPuenteAdmision+2*semianchoPuente-espesorPretil;
@@ -340,11 +645,493 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
       const zEsquina=torreA.z+torreA.fondo/2-torre.z-espesorPretil/2;
       pretil(xBorde,ejePuente+semianchoPuente-espesorPretil,xBorde,zEsquina-espesorPretil/2,14,1);
       pretil(llegadaPuente,zEsquina,llegadaPuente+anchoPasilloOesteA,zEsquina,1,4);
-      for(const numero of [3,4,5,6,7]){
+      for(const numero of [3,4,5,6,7,8,9,10,11]){
         const copia=pasarelas.clone();
+        if(numero===11){
+          copia.getObjectByName(puenteElevadores.name).removeFromParent();
+          for(const pieza of [...copia.children]){
+            if(pieza.material===metalPasamanos)pieza.removeFromParent();
+          }
+          pretil(xBorde,finMuroJardin,xBorde,ejePuente+semianchoPuente-espesorPretil,0,1,copia);
+        }
         copia.name=`Pasadizo y puentes A-B · Piso ${numero}`;
         copia.position.y=(numero-2)*entrepisoA;
         grupo.add(copia);
+      }
+      const terceroB=segundoB.clone();
+      terceroB.name='Piso 3 - Torre B';
+      terceroB.position.y=cotaPiso(3)-cotaPiso(2);
+      grupo.add(terceroB);
+      // El tabique escalonado y el recuadro del pasillo pertenecen al aula de B2.
+      muroPosteriorB(caraInteriorLateral,esteNucleo,desde,zRecuadro+medioEspesor,'Lateral exterior del recuadro');
+      muroPosteriorB(xQuiebre-medioEspesor,xTramoFinal+medioEspesor,zQuiebre-medioEspesor,zQuiebre+medioEspesor,'Retorno transversal de la división');
+      muroPosteriorB(xTramoFinal-medioEspesor,xTramoFinal+medioEspesor,zQuiebre+medioEspesor,hasta,'División escalonada final');
+      muroPosteriorB(xRecuadro-medioEspesor,xRecuadro+medioEspesor,desde,zRecuadro-medioEspesor,'Lateral del recuadro');
+      muroPosteriorB(xRecuadro-medioEspesor,caraInteriorLateral,zRecuadro-medioEspesor,zRecuadro+medioEspesor,'Cierre del recuadro');
+      paredConPuerta(segundoB,{x:xQuiebre,z:centroPrimerTramo,rotacion:Math.PI/2,
+        largo:finPrimerTramo-desde,baseY:cotaPiso(2)+realceAccesoAzul,alto:tabique.alto-realceAccesoAzul,espesor:espesorTabique,
+        puertaCentro:centroPrimerTramo-(zRecuadro+1.05),anchoPuerta:1.3,altoPuerta:2.35,
+        colorMuro:tabique.color,colorMarco:'#24477d',colorPuerta:'#104da5',
+        manijaPalanca:true,visorVertical:true,interactiva:true}).name='Acceso azul junto al recuadro · B2';
+      segundoB.add(accesoElevado);
+      crearSuelo(segundoB,[
+          [inicioPiso,xQuiebre,zArranque,zRecuadro,null,realceAccesoAzul],
+          [xQuiebre,xRecuadro,zArranque,zRecuadro,acabadoFranjasElevadores,realceAccesoAzul],
+          [xRecuadro,esteNucleo,zArranque,zRecuadro],
+          [esteNucleo,finPiso,zArranque,zRecuadro,acabadoFranjasElevadores],
+          [inicioPiso,xQuiebre,zRecuadro,zQuiebre,null,realceAccesoAzul],
+          [xQuiebre,esteNucleo,zRecuadro,zQuiebre,acabadoFranjasElevadores,realceAccesoAzul,acabadoFranjasElevadores],
+          [esteNucleo,finPiso,zRecuadro,zQuiebre,acabadoFranjasElevadores],
+          [inicioPiso,xTramoFinal,zQuiebre,limiteEscalera,null,realceAccesoAzul],
+          [xTramoFinal,finPiso,zQuiebre,limiteEscalera,acabadoFranjasElevadores]
+      ]);
+      // El entrante de B3 sigue el pasillo y se une al tabique que divide el aula.
+      const bordePasilloB3=esteNucleo-espesorTabique;
+      // Medir entre las caras interiores una vez compactado el campus.
+      const zFinalB3=zLocal=>ajustarZ(torre.z+zLocal,torre.x+xTramoFinal);
+      const inicioAulas=zFinalB3(desde),finAulas=zFinalB3(hasta);
+      const centroAulas=(inicioAulas+finAulas)/2;
+      const medioEntrante=(zFinalB3(THREE.MathUtils.lerp(zQuiebre,hasta,.42))-
+        zFinalB3(THREE.MathUtils.lerp(desde,zQuiebre,.60)))/2;
+      const inicioEntranteB3=centroAulas-medioEntrante,finEntranteB3=centroAulas+medioEntrante;
+      function zOriginalB3(destino){
+        let a=desde,b=hasta;
+        for(let i=0;i<40;i++){
+          const medio=(a+b)/2;
+          if(zFinalB3(medio)<destino)a=medio;else b=medio;
+        }
+        return (a+b)/2;
+      }
+      const pisoBlancoAulas=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.88});
+      const primerQuiebre=zOriginalB3(inicioEntranteB3),segundoQuiebre=zOriginalB3(finEntranteB3);
+      const ejeExteriorAulas=esteNucleo-medioEspesor;
+      const pañosAulasB3=[];
+      for(const [inicio,fin,borde] of [
+        [zArranque,primerQuiebre,ejeExteriorAulas],
+        [primerQuiebre,segundoQuiebre,xTramoFinal],
+        [segundoQuiebre,limiteEscalera,ejeExteriorAulas]
+      ]){
+        pañosAulasB3.push([inicioPiso,borde,inicio,fin,pisoBlancoAulas],
+          [borde,finPiso,inicio,fin,acabadoFranjasElevadores]);
+      }
+      const caraEntranteB3=xTramoFinal-medioEspesor;
+      const cuartoB=terceroB.clone();
+      cuartoB.name='Piso 4 - Torre B';
+      cuartoB.position.y=cotaPiso(4)-cotaPiso(2);
+      grupo.add(cuartoB);
+      for(const [izq,der,inicioFinal,finFinal] of [
+        [bordePasilloB3,esteNucleo,inicioAulas,inicioEntranteB3-medioEspesor],
+        [caraEntranteB3,esteNucleo,inicioEntranteB3-medioEspesor,inicioEntranteB3+medioEspesor],
+        [caraEntranteB3,esteNucleo,finEntranteB3-medioEspesor,finEntranteB3+medioEspesor],
+        [bordePasilloB3,esteNucleo,finEntranteB3+medioEspesor,finAulas],
+        [inicioPiso+mitadTabique,caraEntranteB3,centroAulas-medioEspesor,centroAulas+medioEspesor]
+      ]){
+        const inicio=zOriginalB3(inicioFinal),fin=zOriginalB3(finFinal);
+        bloque(terceroB,{...tabique,x:(izq+der)/2,z:(inicio+fin)/2,
+          ancho:der-izq,fondo:fin-inicio}).name='Tabique del aula junto al pasillo · B3';
+      }
+      for(const lado of [-1,1]){
+        const inicio=zOriginalB3(lado<0?inicioEntranteB3+medioEspesor:centroAulas);
+        const fin=zOriginalB3(lado<0?centroAulas:finEntranteB3-medioEspesor);
+        const centroMuro=(inicio+fin)/2;
+        const centroPuerta=centroAulas+lado*1.12;
+        const jamba1=zOriginalB3(centroPuerta-.65),jamba2=zOriginalB3(centroPuerta+.65);
+        const acceso=paredConPuerta(terceroB,{x:xTramoFinal,z:centroMuro,rotacion:Math.PI/2,
+          largo:fin-inicio,baseY:cotaPiso(2),alto:tabique.alto,espesor:espesorTabique,
+          puertaCentro:centroMuro-(jamba1+jamba2)/2,anchoPuerta:jamba2-jamba1,altoPuerta:2.35,
+          colorMuro:tabique.color,colorMarco:'#24477d',colorPuerta:'#104da5',
+          manijaPalanca:true,visorVertical:true,interactiva:true});
+        acceso.name='Acceso azul al aula · B3';
+        const hoja=acceso.children.find(o=>o.userData.puertaInteractiva);
+        hoja.scale.x=1.3/(jamba2-jamba1);
+      }
+      // El cuarto piso lleva un único retorno junto a la escalera.
+      // Los dos ejes son los mismos que delimitan el entrante del tercer piso.
+      const giroAulaB4=zOriginalB3(finAulas-(finAulas-inicioAulas)*.20);
+      for(const [izq,der,inicio,fin] of [
+        [bordePasilloB3,esteNucleo,desde,giroAulaB4-medioEspesor],
+        [caraEntranteB3,esteNucleo,giroAulaB4-medioEspesor,giroAulaB4+medioEspesor]
+      ]){
+        bloque(cuartoB,{...tabique,x:(izq+der)/2,z:(inicio+fin)/2,
+          ancho:der-izq,fondo:fin-inicio}).name='Muro en L del aula · B4';
+      }
+      const inicioMuroPuerta=giroAulaB4+medioEspesor;
+      const centroMuroPuerta=(inicioMuroPuerta+hasta)/2;
+      const ejePuertaB4=THREE.MathUtils.lerp(zFinalB3(inicioMuroPuerta),finAulas,.62);
+      const bordeIzqB4=zOriginalB3(ejePuertaB4-.65),bordeDerB4=zOriginalB3(ejePuertaB4+.65);
+      const puertaAulaB4=paredConPuerta(cuartoB,{x:xTramoFinal,z:centroMuroPuerta,rotacion:Math.PI/2,
+        largo:hasta-inicioMuroPuerta,baseY:cotaPiso(2),alto:tabique.alto,espesor:espesorTabique,
+        puertaCentro:centroMuroPuerta-(bordeIzqB4+bordeDerB4)/2,anchoPuerta:bordeDerB4-bordeIzqB4,
+        altoPuerta:2.35,colorMuro:tabique.color,colorMarco:'#24477d',colorPuerta:'#104da5',
+        manijaPalanca:true,visorVertical:true,interactiva:true});
+      puertaAulaB4.name='Puerta azul del aula en L · B4';
+      puertaAulaB4.children.find(o=>o.userData.puertaInteractiva).scale.x=1.3/(bordeDerB4-bordeIzqB4);
+      // Cierre del cuarto piso entre el pilar del pasillo y el núcleo de elevadores.
+      const zCaraPilar=zDivisionFrontal-.35-2.05/2;
+      const zGiroB4=(zInicioRetorno+zFinRetorno)/2;
+      const zRecuadroB4=finNucleoCompactado+1.15;
+      crearSuelo(terceroB,pañosAulasB3);
+      const sueloAulaEnL=[
+        [inicioPiso,ejeExteriorAulas,zArranque,giroAulaB4,pisoBlancoAulas],
+        [ejeExteriorAulas,finPiso,zArranque,giroAulaB4,acabadoFranjasElevadores],
+        [inicioPiso,xTramoFinal,giroAulaB4,limiteEscalera,pisoBlancoAulas],
+        [xTramoFinal,finPiso,giroAulaB4,limiteEscalera,acabadoFranjasElevadores]
+      ];
+      // El tramo lateral existente aporta la parte recta hasta el nuevo giro.
+      const lateralB4=cuartoB.children.find(pieza=>
+        pieza.name==='Muro lateral hasta la columna frontal · B2'&&pieza.position.x===xLateral);
+      lateralB4.removeFromParent();
+      const cortesB4=[
+        [xLateral-medioEspesor,xLateral+medioEspesor,zGiroB4+medioEspesor,zCaraPilar],
+        [ejeInterior-medioEspesor,xLateral+medioEspesor,zGiroB4-medioEspesor,zGiroB4+medioEspesor],
+        [ejeInterior-medioEspesor,ejeInterior+medioEspesor,finNucleoCompactado+espesorTabique,zRecuadroB4+medioEspesor],
+        [ejeInterior+medioEspesor,xLateral+medioEspesor,zRecuadroB4-medioEspesor,zRecuadroB4+medioEspesor],
+        [xLateral-medioEspesor,xLateral+medioEspesor,finNucleoCompactado+espesorTabique,zRecuadroB4-medioEspesor],
+        [ejeInterior-medioEspesor,xLateral+medioEspesor,finNucleoCompactado,finNucleoCompactado+espesorTabique]
+      ];
+      const lateralInteriorB4=cuartoB.children.find(pieza=>
+        pieza.name==='Muro lateral hasta la columna frontal · B2'&&pieza.position.x===ejeInterior);
+      lateralInteriorB4.removeFromParent();
+      for(const retorno of cuartoB.getObjectsByProperty('name','Retorno del muro lateral · B2')){
+        retorno.removeFromParent();
+      }
+      const accesoEntrante=cuartoB.children.find(pieza=>
+        pieza.name==='Acceso azul desde el pasadizo · B2'&&pieza.position.x===ejeInterior);
+      accesoEntrante.removeFromParent();
+      const inicioAcceso=zRecuadroB4+medioEspesor,finAcceso=zGiroB4-medioEspesor;
+      paredConPuerta(cuartoB,{x:ejeInterior,z:(inicioAcceso+finAcceso)/2,rotacion:Math.PI/2,
+        largo:finAcceso-inicioAcceso,baseY:cotaPiso(2),alto:tabique.alto,espesor:espesorTabique,
+        anchoPuerta:1.3,altoPuerta:2.35,colorMuro:tabique.color,colorMarco:'#24477d',colorPuerta:'#104da5',
+        manijaPalanca:true,visorVertical:true,interactiva:true}).name='Acceso azul del entrante · B4';
+      for(const [izq,der,inicio,fin] of cortesB4){
+        bloque(cuartoB,{...tabique,x:(izq+der)/2,z:(inicio+fin)/2,
+          ancho:der-izq,fondo:fin-inicio}).name='Cierre del pasillo junto a los elevadores · B4';
+      }
+      const quintoB=cuartoB.clone();
+      quintoB.name='Piso 5 - Torre B';
+      quintoB.position.y=cotaPiso(5)-cotaPiso(2);
+      grupo.add(quintoB);
+      crearSuelo(cuartoB,sueloAulaEnL,zGiroB4,zCaraPilar);
+      for(const nombre of ['División transversal frontal · B2','Pilar en el cruce de paredes · B2',
+        'Cierre del pasillo junto a los elevadores · B4','Acceso azul del entrante · B4',
+        'Acceso azul desde el pasadizo · B2']){
+        for(const pieza of quintoB.getObjectsByProperty('name',nombre))pieza.removeFromParent();
+      }
+      // Igualar la profundidad útil después de compactar la franja frontal del campus.
+      const zInteriorFrente=frenteLosa-espesorTabique;
+      const centroFinal=(zFinalB3(finNucleoCompactado)+zFinalB3(zInteriorFrente))/2;
+      let inferior=finNucleoCompactado,superior=zInteriorFrente;
+      for(let i=0;i<40;i++){
+        const medio=(inferior+superior)/2;
+        if((zFinalB3(medio-medioEspesor)+zFinalB3(medio+medioEspesor))/2<centroFinal)inferior=medio;
+        else superior=medio;
+      }
+      const divisionB5=(superior+inferior)/2;
+      // Ambos retornos comparten la cara del pasillo y el eje interior del entrante.
+      const ejeRetornoB5=ejeInterior;
+      const inicioCentral=THREE.MathUtils.lerp(finNucleoCompactado,divisionB5,.70);
+      const finCentral=THREE.MathUtils.lerp(divisionB5,zInteriorFrente,.21);
+      const cierreCentral=THREE.MathUtils.lerp(divisionB5,finCentral,.48);
+      const giroExtremo=THREE.MathUtils.lerp(finNucleoCompactado,divisionB5,.17);
+      const frenteCompartido=[
+        ...tramoPasadizo(giroExtremo,inicioCentral,xLateral),
+        ...tramoPasadizo(inicioCentral,cierreCentral,ejeRetornoB5),
+        ...tramoPasadizo(cierreCentral,frenteLosa,xLateral)
+      ];
+      const caraRetorno=ejeRetornoB5+medioEspesor;
+      const murosRetorno=[
+        [xLateral-medioEspesor,xLateral+medioEspesor,giroExtremo-medioEspesor,inicioCentral+medioEspesor]
+      ];
+      for(const z of [inicioCentral,cierreCentral,finCentral]){
+        murosRetorno.push([caraRetorno,caraInteriorLateral,z-medioEspesor,z+medioEspesor]);
+      }
+      for(const [izq,der,inicio,fin] of murosRetorno){
+        bloque(quintoB,{...tabique,x:(izq+der)/2,z:(inicio+fin)/2,
+          ancho:der-izq,fondo:fin-inicio}).name='Retorno interior junto al pasillo · B5';
+      }
+      const izqB5=inicioPiso+espesorTabique;
+      const finDivisionB5=ejeRetornoB5-medioEspesor;
+      bloque(quintoB,{...tabique,x:(izqB5+finDivisionB5)/2,z:divisionB5,
+        ancho:finDivisionB5-izqB5,fondo:espesorTabique}).name='División central frontal · B5';
+      for(const [eje,inicio,fin,zPuerta] of [
+        [ejeRetornoB5,inicioCentral-medioEspesor,finCentral+medioEspesor,(inicioCentral+divisionB5)/2],
+        [xLateral,cierreCentral-medioEspesor,zColumna,zDivisionFrontal+1.55]]){
+        const centro=(inicio+fin)/2;
+        const acceso=paredConPuerta(quintoB,{x:eje,z:centro,rotacion:Math.PI/2,
+          largo:fin-inicio,baseY:cotaPiso(2),alto:tabique.alto,espesor:espesorTabique,
+          puertaCentro:centro-zPuerta,anchoPuerta:1.3,altoPuerta:2.35,colorMuro:tabique.color,
+          colorMarco:'#24477d',colorPuerta:'#104da5',manijaPalanca:true,visorVertical:true,interactiva:true});
+        acceso.name='Acceso al aula frontal · B5';
+      }
+      const sextoB=quintoB.clone();
+      sextoB.name='Piso 6 - Torre B';
+      sextoB.position.y=cotaPiso(6)-cotaPiso(2);
+      grupo.add(sextoB);
+      for(const [izq,der,inicio,fin] of [
+        [ejeRetornoB5-medioEspesor,caraRetorno,finNucleoCompactado,giroExtremo+medioEspesor],
+        [caraRetorno,caraInteriorLateral,giroExtremo-medioEspesor,giroExtremo+medioEspesor]
+      ]){
+        bloque(quintoB,{...tabique,x:(izq+der)/2,z:(inicio+fin)/2,
+          ancho:der-izq,fondo:fin-inicio}).name='Pared del rincón junto a los elevadores · B5';
+      }
+      crearSuelo(quintoB,sueloAulaEnL,zGiroB4,zCaraPilar,[
+        ...tramoPasadizo(finNucleoCompactado,giroExtremo,ejeRetornoB5),...frenteCompartido
+      ]);
+      const frenteB6=[
+        ...tramoPasadizo(finNucleoCompactado,giroExtremo,xLateral),
+        ...frenteCompartido
+      ];
+      const finCierrePasilloB6=giroExtremo-medioEspesor;
+      bloque(sextoB,{...tabique,x:xLateral,z:(finNucleoCompactado+finCierrePasilloB6)/2,
+        ancho:espesorTabique,fondo:finCierrePasilloB6-finNucleoCompactado})
+        .name='Cierre del pasillo hasta los elevadores · B6';
+      const septimoB=sextoB.clone();
+      const octavoB=sextoB.clone();
+      crearSuelo(sextoB,sueloAulaEnL,zGiroB4,zCaraPilar,frenteB6);
+      const sueloSalonPosterior=[
+        [inicioPiso,ejeExteriorAulas,zArranque,limiteEscalera,pisoBlancoAulas],
+        [ejeExteriorAulas,finPiso,zArranque,limiteEscalera,acabadoFranjasElevadores]
+      ];
+      septimoB.getObjectByName(puertaAulaB4.name).removeFromParent();
+      septimoB.getObjectsByProperty('name','Muro en L del aula · B4')
+        .find(pieza=>pieza.position.z===giroAulaB4).removeFromParent();
+      septimoB.getObjectByName('División central frontal · B5').removeFromParent();
+      septimoB.name='Piso 7 - Torre B';
+      septimoB.position.y=cotaPiso(7)-cotaPiso(2);
+      grupo.add(septimoB);
+      const divisionesSalon=new THREE.Group();
+      divisionesSalon.name='Tabiques interiores del salón junto a la escalera · B7';
+      septimoB.add(divisionesSalon);
+      const ladoPasillo=bordePasilloB3,ladoVidrio=ejeVidrieraB+.045;
+      const ejeTabique=fraccion=>THREE.MathUtils.lerp(ladoPasillo,ladoVidrio,fraccion);
+      const profundidadSalon=fraccion=>zOriginalB3(THREE.MathUtils.lerp(finAulas,inicioAulas,fraccion));
+      const ejeTransversalSalon=profundidadSalon(.35);
+      const caraTransversal=ejeTransversalSalon+medioEspesor;
+      bloque(divisionesSalon,{...tabique,x:(ladoPasillo+ladoVidrio)/2,z:ejeTransversalSalon,
+        ancho:ladoPasillo-ladoVidrio,fondo:espesorTabique});
+      for(const [eje,fin] of [[ejeTabique(.28),hasta],[ejeTabique(.46),hasta],
+        [ejeTabique(.76),hasta],[ejeTabique(.18),profundidadSalon(.265)]]){
+        bloque(divisionesSalon,{...tabique,x:eje,z:(caraTransversal+fin)/2,
+          ancho:espesorTabique,fondo:fin-caraTransversal});
+      }
+      const caraPrimerTabique=ejeTabique(.28)+medioEspesor;
+      bloque(divisionesSalon,{...tabique,x:(ladoPasillo+caraPrimerTabique)/2,z:profundidadSalon(.15),
+        ancho:ladoPasillo-caraPrimerTabique,fondo:espesorTabique});
+      const inicioCierreAula=giroAulaB4-medioEspesor;
+      bloque(septimoB,{...tabique,x:ejeExteriorAulas,z:(inicioCierreAula+hasta)/2,
+        ancho:espesorTabique,fondo:hasta-inicioCierreAula}).name='Cierre lateral del entrante junto a la escalera · B7';
+      // El retorno del entrante ya cubre el tramo corto hasta el pasillo.
+      bloque(septimoB,{...tabique,x:(izqB5+finDivisionB5)/2,z:inicioCentral,
+        ancho:finDivisionB5-izqB5,fondo:espesorTabique}).name='Pared transversal junto al entrante · B7';
+      crearSuelo(septimoB,sueloSalonPosterior,zGiroB4,zCaraPilar,frenteB6);
+      for(const nombre of ['División central frontal · B5','Retorno interior junto al pasillo · B5',
+        'Acceso al aula frontal · B5','Cierre del pasillo hasta los elevadores · B6']){
+        for(const pieza of octavoB.getObjectsByProperty('name',nombre))pieza.removeFromParent();
+      }
+      const giroB8=THREE.MathUtils.lerp(finNucleoCompactado,inicioCentral,.58);
+      crearSuelo(octavoB,sueloAulaEnL,zGiroB4,zCaraPilar,[
+        ...tramoPasadizo(finNucleoCompactado,giroB8,ejeInterior),
+        ...tramoPasadizo(giroB8,frenteLosa,xLateral)
+      ]);
+      for(const [izq,der,inicio,fin] of [
+        [xLateral-medioEspesor,xLateral+medioEspesor,giroB8+medioEspesor,zColumna],
+        [ejeInterior-medioEspesor,xLateral+medioEspesor,giroB8-medioEspesor,giroB8+medioEspesor]
+      ]){
+        bloque(octavoB,{...tabique,x:(izq+der)/2,z:(inicio+fin)/2,
+          ancho:der-izq,fondo:fin-inicio}).name='Muro del pasillo frontal · B8';
+      }
+      const largoEntranteB8=giroB8-medioEspesor-finNucleoCompactado;
+      const columnaSalonB8=bloque(octavoB,{...tabique,x:caraInteriorLateral-anchoSoporteVidriera/2,
+        z:(giroB8+zColumna)/2,ancho:anchoSoporteVidriera,fondo:anchoSoporteVidriera/CONFIG.escalaLongitudinalCampus});
+      columnaSalonB8.name='Columna interior del salón frontal · B8';
+      columnaSalonB8.userData.conservarForma=true;
+      paredConPuerta(octavoB,{x:ejeInterior,z:finNucleoCompactado+largoEntranteB8/2,rotacion:Math.PI/2,
+        largo:largoEntranteB8,baseY:cotaPiso(2),alto:tabique.alto,espesor:espesorTabique,
+        puertaCentro:largoEntranteB8/2-.85,anchoPuerta:1.3,altoPuerta:2.35,colorMuro:tabique.color,
+        colorMarco:'#24477d',colorPuerta:'#104da5',manijaPalanca:true,visorVertical:true,interactiva:true})
+        .name='Puerta azul del entrante frontal · B8';
+      octavoB.name='Piso 8 - Torre B';
+      octavoB.position.y=cotaPiso(8)-cotaPiso(2);
+      grupo.add(octavoB);
+      const novenoB=octavoB.clone();
+      novenoB.getObjectByName(columnaSalonB8.name).removeFromParent();
+      novenoB.name='Piso 9 - Torre B';
+      novenoB.position.y=cotaPiso(9)-cotaPiso(2);
+      grupo.add(novenoB);
+      const decimoB=novenoB.clone();
+      decimoB.name='Piso 10 - Torre B';
+      decimoB.position.y=cotaPiso(10)-cotaPiso(2);
+      grupo.add(decimoB);
+      const recuadroPosteriorB10=new THREE.Group();
+      recuadroPosteriorB10.name='Tabiques junto al pasillo del salón posterior · B10';
+      decimoB.add(recuadroPosteriorB10);
+      const ejeRecuadroPosterior=xTramoFinal;
+      const extremoCercano=profundidadSalon(.92);
+      const anchoLibreEntrante=zFinalB3(hasta)-zFinalB3(inicioMuroPuerta);
+      const extremoLejano=zOriginalB3(zFinalB3(extremoCercano+medioEspesor)+anchoLibreEntrante)+medioEspesor;
+      const inicioEntreHuecos=zFinalB3(extremoLejano+medioEspesor);
+      const finEntreHuecos=zFinalB3(giroAulaB4-medioEspesor);
+      const inicioColumna=zOriginalB3(THREE.MathUtils.lerp(inicioEntreHuecos,finEntreHuecos,.30));
+      const finColumna=zOriginalB3(THREE.MathUtils.lerp(inicioEntreHuecos,finEntreHuecos,.78));
+      const salienteColumna=(ladoPasillo-xTramoFinal)*.65;
+      bloque(decimoB,{...tabique,x:ladoPasillo-salienteColumna/2,z:(inicioColumna+finColumna)/2,
+        ancho:salienteColumna,fondo:finColumna-inicioColumna}).name='Columna rectangular entre los huecos · B10';
+      decimoB.getObjectsByProperty('name','Muro en L del aula · B4')
+        .find(pieza=>pieza.geometry.parameters.depth>pieza.geometry.parameters.width).removeFromParent();
+      for(const [inicio,fin] of [[desde,extremoCercano+medioEspesor],
+        [extremoLejano-medioEspesor,giroAulaB4-medioEspesor]]){
+        bloque(decimoB,{...tabique,x:ejeExteriorAulas,z:(inicio+fin)/2,ancho:espesorTabique,
+          fondo:fin-inicio}).name='Muro lateral a los lados del hueco · B10';
+      }
+      decimoB.getObjectByName(puertaAulaB4.name).removeFromParent();
+      for(const [inicio,fin,fraccion,nombre] of [
+        [inicioMuroPuerta,hasta,.32,'Puerta azul izquierda del salón posterior · B10'],
+        [extremoCercano+medioEspesor,extremoLejano-medioEspesor,.42,'Puerta azul derecha del salón posterior · B10']
+      ]){
+        const centro=(inicio+fin)/2;
+        const eje=THREE.MathUtils.lerp(zFinalB3(inicio),zFinalB3(fin),fraccion);
+        const jamba1=zOriginalB3(eje-.65),jamba2=zOriginalB3(eje+.65);
+        const acceso=paredConPuerta(recuadroPosteriorB10,{x:ejeRecuadroPosterior,z:centro,rotacion:Math.PI/2,
+          largo:fin-inicio,baseY:cotaPiso(2),alto:tabique.alto,espesor:espesorTabique,
+          puertaCentro:centro-(jamba1+jamba2)/2,anchoPuerta:jamba2-jamba1,altoPuerta:2.35,
+          colorMuro:tabique.color,colorMarco:'#24477d',colorPuerta:'#104da5',manijaPalanca:true,visorVertical:true,interactiva:true});
+        acceso.name=nombre;
+        acceso.children.find(o=>o.userData.puertaInteractiva).scale.x=1.3/(jamba2-jamba1);
+      }
+      for(const extremo of [extremoCercano,extremoLejano]){
+        const borde=ejeRecuadroPosterior-medioEspesor;
+        bloque(recuadroPosteriorB10,{...tabique,x:(ladoPasillo+borde)/2,z:extremo,
+          ancho:ladoPasillo-borde,fondo:espesorTabique});
+      }
+      const divisionSalonB10=new THREE.Group();
+      divisionSalonB10.name='División del salón frontal con recuadro · B10';
+      decimoB.add(divisionSalonB10);
+      const ejeRecuadroB10=THREE.MathUtils.lerp(divisionB5,zInteriorFrente,.22);
+      const muroPasilloB10=decimoB.getObjectsByProperty('name','Muro del pasillo frontal · B8')
+        .find(pieza=>pieza.position.x===xLateral);
+      const centroMuroB10=muroPasilloB10.position.z;
+      paredConPuerta(decimoB,{x:xLateral,z:centroMuroB10,rotacion:Math.PI/2,
+        largo:muroPasilloB10.geometry.parameters.depth,baseY:cotaPiso(2),alto:tabique.alto,espesor:espesorTabique,
+        puertaCentro:centroMuroB10-(ejeRecuadroB10+medioEspesor+.04+1.3/2),anchoPuerta:1.3,altoPuerta:2.35,
+        colorMuro:tabique.color,colorMarco:'#24477d',colorPuerta:'#104da5',manijaPalanca:true,visorVertical:true,
+        interactiva:true}).name='Acceso azul junto a la columna frontal · B10';
+      muroPasilloB10.removeFromParent();
+      for(const [izq,der,inicio,fin] of [
+        [ladoVidrio,caraInteriorLateral,divisionB5-medioEspesor,divisionB5+medioEspesor],
+        [ejeInterior-medioEspesor,ejeInterior+medioEspesor,divisionB5+medioEspesor,ejeRecuadroB10-medioEspesor],
+        [ejeInterior-medioEspesor,caraInteriorLateral,ejeRecuadroB10-medioEspesor,ejeRecuadroB10+medioEspesor]
+      ]){
+        bloque(divisionSalonB10,{...tabique,x:(izq+der)/2,z:(inicio+fin)/2,
+          ancho:der-izq,fondo:fin-inicio});
+      }
+      const undecimoB=novenoB.clone();
+      undecimoB.add(columnaSalonB8.clone());
+      const finColumnaEsquina=zOriginalB3(inicioAulas+anchoSoporteVidriera/CONFIG.escalaLongitudinalCampus);
+      bloque(undecimoB,{...tabique,x:bordePasilloB3-anchoSoporteVidriera/2,z:(desde+finColumnaEsquina)/2,
+        ancho:anchoSoporteVidriera,fondo:finColumnaEsquina-desde}).name='Columna de esquina del salón posterior · B11';
+      undecimoB.name='Piso 11 - Torre B';
+      undecimoB.position.y=cotaPiso(11)-cotaPiso(2);
+      grupo.add(undecimoB);
+      const duodecimoB=crearLosaSegundo(grupo,torre,[
+        [inicioPiso,finPiso,bordeAmpliadoB,inicioPuenteAdmision,null,grisFachada,grisFachada,grisFachada],
+        [inicioPiso,finPiso,inicioPuenteAdmision,frenteLosa,null,grisFachada,null,grisFachada,grisFachada]
+      ],null,'Piso 12 - Torre B');
+      bloque(duodecimoB,{x:(finPiso+bordeEstePosteriorB)/2,z:(bordeAmpliadoB+inicioPuenteAdmision)/2,
+        y:nivelPuente-espesorLosaPlanta/2,ancho:bordeEstePosteriorB-finPiso,
+        fondo:inicioPuenteAdmision-bordeAmpliadoB,alto:espesorLosaPlanta,material:grisFachada})
+        .name='Franja exterior al pie del remate · B12';
+      duodecimoB.position.y=cotaPiso(11)+entrepisoA-cotaPiso(2);
+      const factorAlturaMuros12=1.5;
+      const alturaMuro12=tabique.alto*factorAlturaMuros12;
+      const columnaEsquina12=undecimoB.getObjectByName('Columna de esquina del jardín ampliado junto a Torre B').clone();
+      columnaEsquina12.scale.y*=factorAlturaMuros12;
+      columnaEsquina12.position.y=nivelPuente+alturaMuro12/2;
+      duodecimoB.add(columnaEsquina12);
+      const cierreLateral12=new THREE.Group();
+      cierreLateral12.name='Cierre horizontal del piso 12';
+      duodecimoB.add(cierreLateral12);
+      const espesorCierre12=.30;
+      const alturaExtremos12=alturaMuro12*1.45;
+      const vueloFachada=.80/CONFIG.escalaLongitudinalCampus;
+      for(const [nombre,fachada,caraExterior,sentido,borde,fin] of [
+        ['frente','frontal',frenteLosa,1,finPiso,esteNucleo],
+        ['fondo','trasera',bordeAmpliadoB,-1,bordeEstePosteriorB,bordeEstePosteriorB]
+      ]){
+        const z=caraExterior-sentido*espesorCierre12/2;
+        const muros=new THREE.Group();
+        muros.name='Muros escalonados del '+nombre+' · B12';
+        duodecimoB.add(muros);
+        const finAlto=THREE.MathUtils.lerp(inicioPiso,borde,.60);
+        const finBajo=THREE.MathUtils.lerp(inicioPiso,borde,.72);
+        const anchoPaño=finAlto-inicioPiso;
+        const logo=crearLogoSenatiCompleto(anchoPaño*.56);
+        logo.name='Logo SENATI de la fachada '+fachada;
+        logo.scale.z=1/CONFIG.escalaLongitudinalCampus;
+        logo.position.set((inicioPiso+finAlto)/2,nivelPuente+duodecimoB.position.y+alturaExtremos12-anchoPaño,
+          caraExterior+sentido*(vueloFachada+.012*logo.scale.z));
+        logo.rotation.y=sentido<0?Math.PI:0;
+        grupo.add(logo);
+        for(const [izq,der,alturaRemate] of [[inicioPiso,finAlto,alturaExtremos12],[finBajo,borde,alturaMuro12]]){
+          const cima=nivelPuente+duodecimoB.position.y+alturaRemate;
+          bloque(grupo,{x:(izq+der)/2,y:(baseInferior+cima)/2,z:caraExterior+sentido*vueloFachada/2,
+            ancho:der-izq,alto:cima-baseInferior,fondo:vueloFachada,material:grisFachada})
+            .name='Paño saliente de la fachada '+fachada+' · Torre B';
+        }
+        for(const [izq,der,alto] of [[inicioPiso,finAlto,alturaExtremos12],
+          [finAlto,finBajo,alturaMuro12*.58],[finBajo,fin,alturaMuro12]]){
+          bloque(muros,{x:(izq+der)/2,z,y:nivelPuente+alto/2,
+            ancho:der-izq,alto,fondo:espesorCierre12,material:grisFachada});
+        }
+      }
+      const ejeCierre12=finPiso-espesorCierre12/2;
+      const finRemate12=THREE.MathUtils.lerp(bordeAmpliadoB,zColumna,.13);
+      const inicioRemate12=bordeAmpliadoB+espesorCierre12;
+      bloque(cierreLateral12,{x:ejeCierre12,z:(inicioRemate12+finRemate12)/2,y:nivelPuente+alturaMuro12/2,
+        ancho:espesorCierre12,fondo:finRemate12-inicioRemate12,alto:alturaMuro12,material:grisFachada})
+        .name='Remate rectangular · B12';
+      const altoFranja12=.60;
+      const anchoViga12=.40,altoVigaSuperior12=1.60;
+      const baseViga12=alturaExtremos12-altoVigaSuperior12,altoMuroBajo12=alturaMuro12*.80;
+      for(const [nombre,base,alto] of [['Viga entre los muros escalonados',baseViga12,altoVigaSuperior12],
+        ['Muro bajo entre los muros escalonados',0,altoMuroBajo12]]){
+        bloque(duodecimoB,{x:inicioPiso+anchoViga12/2,z:(bordeAmpliadoB+frenteLosa)/2,
+          y:nivelPuente+base+alto/2,ancho:anchoViga12,alto,
+          fondo:frenteLosa-bordeAmpliadoB-2*espesorCierre12,material:grisFachada}).name=nombre+' · B12';
+      }
+      const fondoColumna12=2.2/CONFIG.escalaLongitudinalCampus;
+      for(const z of [bordeAmpliadoB+espesorCierre12+fondoColumna12/2,frenteLosa-espesorCierre12-fondoColumna12/2]){
+        bloque(duodecimoB,{x:inicioPiso+anchoViga12/2,z,y:nivelPuente+(altoMuroBajo12+baseViga12)/2,
+          ancho:anchoViga12,alto:baseViga12-altoMuroBajo12,fondo:fondoColumna12,material:grisFachada})
+          .name='Columna de extremo bajo la viga · B12';
+      }
+      for(const [base,tope] of [[0,alturaMuro12*.35],[alturaMuro12*.68-altoFranja12*factorAlturaMuros12,alturaMuro12]]){
+        bloque(cierreLateral12,{x:ejeCierre12,z:(finRemate12+zColumna)/2,
+          y:nivelPuente+(base+tope)/2,
+          ancho:espesorCierre12,fondo:zColumna-finRemate12,alto:tope-base,material:grisFachada})
+          .name='Franja horizontal · B12';
+      }
+      const losaOnce=undecimoB.getObjectByName('Losa del segundo piso de Torre B');
+      const pasoJardinOnce=losaOnce.children.find(pieza=>
+        pieza.position.x===(esteNucleo+finPiso)/2&&Math.abs(pieza.position.z-ejePuente)<.00001);
+      const acabadoPasoOnce=new THREE.MeshStandardMaterial({color:'#555057',roughness:.84});
+      pasoJardinOnce.material=pasoJardinOnce.material.slice();
+      pasoJardinOnce.material[2]=acabadoPasoOnce;
+      const pretilesOnce=undecimoB.getObjectByName(pretilesB.name);
+      const cierreVestibuloOnce=new THREE.Group();
+      cierreVestibuloOnce.name='Pretil del extremo del vestíbulo · B11';
+      cierreVestibuloOnce.position.y=-nivelPuente;
+      zona.niveles.get(11).grupo.add(cierreVestibuloOnce);
+      const ejePretilOeste=inicioPiso-x+espesorPretil/2;
+      pretil(ejePretilOeste,-bordePasillo,ejePretilOeste,bordePasillo,2,1,cierreVestibuloOnce);
+      pretil(xPretilB,ejePuente-semianchoPuente,xPretilB,ejePuente+semianchoPuente,2,0,pretilesOnce);
+      // Cada lavadero necesita su propio espejo y sus propios chorros interactivos.
+      for(const [planta,numero,ordinal] of [[segundoB,2,'segundo'],[terceroB,3,'tercer'],[cuartoB,4,'cuarto'],[quintoB,5,'quinto'],[sextoB,6,'sexto'],[septimoB,7,'séptimo'],[octavoB,8,'octavo'],[novenoB,9,'noveno'],[decimoB,10,'décimo'],[undecimoB,11,'undécimo']]){
+        crearLavaderoHombres(planta,xFilaFin+medioEspesor,cotaPiso(2),
+          (inicioLavadero+finLavadero)/2,finLavadero-inicioLavadero);
+        planta.traverse(pieza=>{
+          pieza.name=pieza.name.replace(/B(?:10|[2-9])\b/g,`B${numero}`).replace('segundo piso',ordinal+' piso').replace('Piso 2','Piso '+numero);
+          if(pieza.userData.grupoPuertas)pieza.userData.grupoPuertas=pieza.parent.uuid;
+        });
       }
       const biblioteca=AMBIENTES.B.find(sala=>sala.id==='b-biblioteca');
       // La cara superior de cada base es el piso terminado y seleccionable.
@@ -362,7 +1149,7 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
       const largoGris=finGris-(ejePosteriorB+.15);
       bloque(grupo,{x:lateral.x,y:CONFIG.baseY+CONFIG.altoPiso/2,z:finGris-largoGris/2,
         ancho:.3,alto:CONFIG.altoPiso,fondo:largoGris,color:'#40444c'});
-      const oeste=lateral.x-.15,este=w/2+.3;
+      const oeste=lateral.x-.15,este=bordeEstePosteriorB;
       const cimaMuro=CONFIG.baseY+CONFIG.altoPiso;
       bloque(grupo,{x:(oeste+este)/2,y:(baseInferior+cimaMuro)/2,z:ejePosteriorB,
         ancho:este-oeste,alto:cimaMuro-baseInferior,fondo:.3,color:'#40444c'});
@@ -593,6 +1380,7 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
     }
     if(ambiente.fachada)fachadaTorreA(grupo,{x:x+ancho/2,z,largo:fondo,
       baseY:CONFIG.baseY,alto:h,altoLiso:h,tipo:ambiente.fachada,
+      coordPuerta:t=>ajustarZ(torre.z+z-t,torre.x+x+ancho/2),
       finPanel:medirPaneles(torre,x+ancho/2,z,Math.PI/2)});
     if(ambiente.fachada==='admision'){
       const ejeX=x+ancho/2+espesor/2;
@@ -644,39 +1432,67 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
         colorMuro:'#40444c',colorPuerta:'#102650',colorMarco:'#102650',interactiva:true});
       accesoLateral.name='Acceso azul lateral del Tópico';
       const ejeEscalera=z+fondo/2-.8;
-      const altoFrenteTopico=cotaPiso(2)+5*entrepisoA+h-CONFIG.baseY;
+      const altoFrenteTopico=cotaPiso(2)+9*entrepisoA+h-CONFIG.baseY;
       // Continúa el frente superior hasta la cara exterior del muro lateral grueso.
       const retorno=grosorLateralTopico-espesor/2;
       const espesorFrente=espesor+.02;
+      const inicioLateralTopico=extremoFondo-espesor/2;
+      const bordeOesteLosa=inicioLateralTopico-anchoPasilloOesteA;
       const finLateral=extremoFachada-espesorFrente/2;
-      bloque(grupo,{x:(extremoFondo+finLateral)/2,z:z-fondo/2-retorno+espesor/2,
-        y:CONFIG.baseY+(h+altoFrenteTopico)/2,ancho:finLateral-extremoFondo,
-        alto:altoFrenteTopico-h,fondo:espesor,material:paredLateral.material})
+      const anchoTrasero=finLateral-inicioLateralTopico;
+      const altoHastaRebaje=altoFrenteTopico-h-anchoTrasero*.13;
+      const altoRemateEste=anchoTrasero*.19;
+      const paredTrasera={z:z-fondo/2-retorno+espesor/2,fondo:espesor,material:paredLateral.material};
+      const vueloTrasero=.80/CONFIG.escalaLongitudinalCampus;
+      bloque(grupo,{...paredTrasera,x:(inicioLateralTopico+finLateral)/2,
+        y:CONFIG.baseY+h+altoHastaRebaje/2,ancho:anchoTrasero,alto:altoHastaRebaje})
         .name='Lateral superior del Tópico junto al jardín';
+      for(const [desde,hasta,alto,nombre] of [[0,.28,anchoTrasero*.13,'oeste'],[.40,1,altoRemateEste,'este']]){
+        const inicioPaño=nombre==='oeste'?bordeOesteLosa:inicioLateralTopico+anchoTrasero*desde;
+        const finPaño=inicioLateralTopico+anchoTrasero*hasta;
+        const paño={x:(inicioPaño+finPaño)/2,ancho:finPaño-inicioPaño};
+        bloque(grupo,{...paredTrasera,...paño,y:CONFIG.baseY+h+altoHastaRebaje+alto/2,alto})
+          .name='Remate '+nombre+' de la pared trasera de Torre A';
+        const basePaño=.08,cima=CONFIG.baseY+h+altoHastaRebaje+alto;
+        bloque(grupo,{...paño,y:(basePaño+cima)/2,z:paredTrasera.z-(espesor+vueloTrasero)/2,
+          alto:cima-basePaño,fondo:vueloTrasero,material:paredTrasera.material})
+          .name='Paño saliente '+nombre+' de la fachada trasera de Torre A';
+      }
       // Un único paño por encima de la puerta, desde el jardín hasta la vidriera.
       const admision=AMBIENTES.A.find(a=>a.fachada==='admision');
       const finMuro=posicionZ(admision.z)-finVidrioAdmision;
       const inicioMuro=z-fondo/2-retorno;
       const caraInterior=extremoFachada-espesorFrente/2;
       const espesorSuperior=espesorFrente+.08;
+      const altoParedLogo=altoHastaRebaje+altoRemateEste;
       bloque(grupo,{x:caraInterior+espesorSuperior/2,z:(inicioMuro+finMuro)/2,
-        y:CONFIG.baseY+(h+altoFrenteTopico)/2,ancho:espesorSuperior,fondo:finMuro-inicioMuro,
-        alto:altoFrenteTopico-h,material:acabadoTabiquesAdmision})
+        y:CONFIG.baseY+h+altoParedLogo/2,ancho:espesorSuperior,fondo:finMuro-inicioMuro,
+        alto:altoParedLogo,material:acabadoTabiquesAdmision})
         .name='Paño superior continuo entre Tópico y la vidriera';
+      // Los huecos del emblema dejan el propio muro visible entre los trazos.
+      const contornoSenati=[[211,138],[566,138],[639,269],[266,269],[193,402],[266,534],[448,534],[460,513],[446,487],[291,487],[246,402],[292,317],[665,317],[744,457],[566,777],[211,777],[139,646],[512,646],[585,514],[512,381],[330,381],[318,402],[333,428],[486,428],[533,514],[486,599],[113,599],[34,457]];
+      const anchoLogo=2.8,escalaLogo=anchoLogo/710;
+      const formaLogo=new THREE.Shape(contornoSenati.map(([px,py])=>
+        new THREE.Vector2((px-389)*escalaLogo,(457.5-py)*escalaLogo)));
+      const logo=crearRelieveSenati(formaLogo);
+      logo.name='Emblema SENATI en la fachada de Torre A';
+      logo.rotation.y=Math.PI/2;
+      logo.scale.x=1/CONFIG.escalaLongitudinalCampus;
+      logo.position.set(caraInterior+espesorSuperior+.012,CONFIG.baseY+altoFrenteTopico-3.8,(inicioMuro+finMuro)/2);
+      grupo.add(logo);
       const frente=paredConPuerta(grupo,{x:extremoFachada,z,largo:fondo,baseY:CONFIG.baseY,
         alto:h,espesor:espesorFrente,rotacion:Math.PI/2,puertaCentro:z-ejeEscalera,colorMuro:'#40444c',
         colorMarco:'#102650',colorPuerta:'#102650',interactiva:true});
       frente.name='Acceso frontal del Tópico junto a Admisión';
       const hojaFrontal=frente.children.find(o=>o.userData.puertaInteractiva);
       hojaFrontal.userData.anguloAbierto=-Math.PI/2;
-      const hueco=crearEscaleraTopico(grupo,extremoFachada-espesor/2,ejeEscalera,caraInteriorLateral);
+      const hueco=crearEscaleraTopico(grupo,caraInterior,ejeEscalera);
       const caraExteriorEste=extremoFachada+espesor/2;
       const caraExteriorOeste=extremoFondo-espesor/2;
-      const bordeOesteLosa=caraExteriorOeste-anchoPasilloOesteA;
-      const frenteLosa=CONFIG.fondoCampus/2-torre.z-espesorMuroFrontalA/2;
+      const frenteLosa=CONFIG.fondoCampus/2-torre.z-espesorMuroFrontalA/2+.04;
       const xTabiqueDoble=hueco.perfilPared[1][0]+1,ultimaDivision=-27.65;
       // Desde A-200, los pisos de las aulas delimitan el acabado visible del pasillo.
-      crearLosaSegundo(segundoA,torre,[
+      const losaA=crearLosaSegundo(segundoA,torre,[
         [bordeOesteLosa,caraExteriorOeste,-d/2,hueco.caraEscalera],
         [bordeOesteLosa,caraExteriorOeste,hueco.caraEscalera,d/2,acabadoFranjasElevadores],
         [caraExteriorOeste,caraExteriorEste,-d/2,caraInteriorLateral],
@@ -686,6 +1502,16 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
         [xTabiqueDoble,caraExteriorEste,hueco.sur,ultimaDivision],
         [caraExteriorOeste,caraExteriorEste,ultimaDivision,frenteLosa,acabadoFranjasElevadores]
       ]);
+      // Las aulas y el pasadizo forman la cara superior. La fachada cierra el canto frontal.
+      const losaAulas=losaA.children.at(-1);
+      losaAulas.geometry.groups=losaAulas.geometry.groups.filter(g=>g.materialIndex!==2&&g.materialIndex!==4);
+      const fondoCierreEscalera=hueco.bordeRetorno-caraInteriorLateral;
+      const materialCierre=Array(6).fill(acabadoParedEscalera);
+      materialCierre[2]=hueco.piedra;
+      bloque(segundoA,{x:(hueco.oeste+caraInterior)/2,z:(caraInteriorLateral+hueco.bordeRetorno)/2,
+        y:cotaPiso(2)-entrepisoA/2,ancho:caraInterior-hueco.oeste,
+        fondo:fondoCierreEscalera,alto:entrepisoA,material:materialCierre})
+        .name='Cierre lateral del descanso del Tópico';
       const ejeDivisionConferencias=4.5,espesorPared=.2;
       const inicioPared=ejeDivisionConferencias-espesorPared/2;
       const tabique={y:cotaPiso(2)+h/2,alto:h,color:'#e5e8ed'};
@@ -696,9 +1522,17 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
         .name='Pared gruesa junto al descanso superior del Tópico';
       const caraDescanso=hueco.oeste-grosorLateralTopico;
       crearParedAdmision(segundoA,hueco,caraDescanso,caraExteriorEste,espesorPared,h,tabique.color);
-      const anchoRecinto=caraDescanso-bordeOesteLosa;
-      bloque(segundoA,{...tabique,x:(bordeOesteLosa+caraDescanso)/2,z:bordePosteriorLosa+espesorPared/2,
-        ancho:anchoRecinto,fondo:espesorPared}).name='Pared posterior junto al jardín del Tópico';
+      const cantoOeste=Array(6).fill(new THREE.MeshStandardMaterial({color:tabique.color,roughness:.84}));
+      cantoOeste[1]=grisFachada;
+      cantoOeste[2]=grisFachada;
+      const cantoPosterior=cantoOeste.slice();
+      cantoPosterior[5]=grisFachada;
+      losaA.children[0].material[5]=grisFachada;
+      for(const [inicio,fin,material] of [[bordeOesteLosa,caraExteriorOeste,cantoPosterior],
+        [caraExteriorOeste,caraDescanso,cantoOeste[0]]]){
+        bloque(segundoA,{...tabique,x:(inicio+fin)/2,z:bordePosteriorLosa+espesorPared/2,
+          ancho:fin-inicio,fondo:espesorPared,material}).name='Pared posterior junto al jardín del Tópico';
+      }
       const interiorPosterior=bordePosteriorLosa+espesorPared;
       const ejeOeste=bordeOesteLosa+espesorPared/2;
       const ejeCentral=(bordeOesteLosa+espesorPared+caraDescanso)/2;
@@ -712,11 +1546,20 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
           anchoPuerta:1.3,altoPuerta:2.35,colorMuro:tabique.color,
           colorMarco:'#102650',colorPuerta:'#102650',interactiva:true});
         acceso.name=nombre;
+        if(inicio===bordeOesteLosa){
+          const lateral=acceso.children.find(pieza=>pieza.isMesh&&
+            Math.abs(pieza.position.x-pieza.geometry.parameters.width/2+largo/2)<.00001);
+          const caras=Array(6).fill(lateral.material);
+          caras[1]=grisFachada;
+          lateral.material=caras;
+        }
       }
       for(const [eje,nombre] of [[ejeOeste,'Pared oeste junto al jardín del Tópico'],
         [ejeCentral,'División central junto al jardín del Tópico']]){
-        bloque(segundoA,{...tabique,x:eje,z:(interiorPosterior+hueco.caraEscalera)/2,
-          ancho:espesorPared,fondo:hueco.caraEscalera-interiorPosterior}).name=nombre;
+        const pared=bloque(segundoA,{...tabique,x:eje,z:(interiorPosterior+hueco.caraEscalera)/2,
+          ancho:espesorPared,fondo:hueco.caraEscalera-interiorPosterior});
+        pared.name=nombre;
+        if(eje===ejeOeste)pared.material=cantoOeste;
       }
       const desdeTabique=caraExteriorOeste+espesorPared;
       const ejeDivisionCentral=20;
@@ -745,6 +1588,7 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
       accesoAzul(xMuroPasillo,extremoFrontal-mitadEspesor,d/2,32,segundoA);
       const remateFrontal=bloque(segundoA,{...tabique,x:xMuroPasillo,z:(d/2+frenteLosa)/2,
         ancho:espesorPared,fondo:frenteLosa-d/2});
+      remateFrontal.name='Remate frontal junto al pasadizo';
       const interior=remateFrontal.material;
       // El remate existente completa el tramo entre d/2 y el frente de la losa.
       const anchoInterior=caraExteriorEste-desdeTabique;
@@ -840,26 +1684,136 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
       const huecoJardin=[posterior.division,posterior.giro+1.2],huecoPuente=[central.giro,7.4];
       const aberturas=[[ultimaDivision,esquina.giro],huecoJardin,huecoPuente,[inicioEntrante,finEntrante]];
       // La losa de debajo ya tiene el material del pasadizo.
-      const bordeSeptimo=new THREE.Shape();
-      bordeSeptimo.moveTo(caraExteriorEste,-ultimaDivision);
-      for(const [inicio,fin] of aberturas){
-        if(inicio>ultimaDivision)bordeSeptimo.lineTo(desdeTabique,-inicio);
-        bordeSeptimo.lineTo(ejeInterior,-inicio);
-        bordeSeptimo.lineTo(ejeInterior,-fin);
-        bordeSeptimo.lineTo(desdeTabique,-fin);
+      function geometriaSueloConEntrantes(tramos){
+        const borde=new THREE.Shape();
+        borde.moveTo(caraExteriorEste,-ultimaDivision);
+        if(!tramos.length)borde.lineTo(desdeTabique,-ultimaDivision);
+        for(const [inicio,fin] of tramos){
+          if(inicio>ultimaDivision)borde.lineTo(desdeTabique,-inicio);
+          borde.lineTo(ejeInterior,-inicio);
+          borde.lineTo(ejeInterior,-fin);
+          borde.lineTo(desdeTabique,-fin);
+        }
+        borde.lineTo(desdeTabique,-frenteLosa);
+        borde.lineTo(caraExteriorEste,-frenteLosa);
+        borde.closePath();
+        return new THREE.ShapeGeometry(borde).rotateX(-Math.PI/2);
       }
-      bordeSeptimo.lineTo(desdeTabique,-frenteLosa);
-      bordeSeptimo.lineTo(caraExteriorEste,-frenteLosa);
-      bordeSeptimo.closePath();
-      const sueloAbierto=new THREE.Mesh(new THREE.ShapeGeometry(bordeSeptimo)
-        .rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:'#c7c5be',roughness:.88,polygonOffset:true,
+      const sueloAbierto=new THREE.Mesh(geometriaSueloConEntrantes(aberturas),new THREE.MeshStandardMaterial({color:'#c7c5be',roughness:.88,polygonOffset:true,
           polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
-      sueloAbierto.position.y=cotaPiso(2)+.003;
+      sueloAbierto.position.y=cotaPiso(2);
       sueloAbierto.name='Espacio abierto de Torre A';
       sueloAbierto.receiveShadow=true;
       sueloAbierto.userData={sinColision:true,info:{id:'a-planta-abierta-7',nombre:sueloAbierto.name,
         torre:'A',tipo:'Séptimo piso',descripcion:'Espacio abierto junto al pasadizo de la Torre A.'}};
       plantaAbierta.add(sueloAbierto);
+      const entrantesOctavo=[[21.6,25.6],[2.1,6.7],[-16.6,-12.1],[ultimaDivision,ultimaDivision+4.3]];
+      const sueloOctavo=sueloAbierto.clone();
+      sueloOctavo.geometry=geometriaSueloConEntrantes([...entrantesOctavo].reverse());
+      plantaOctava.add(sueloOctavo);
+      let finMuroOctavo=d/2;
+      for(const [division,retorno] of entrantesOctavo){
+        const inicioMuro=retorno-mitadEspesor;
+        bloque(plantaOctava,{...tabique,x:xMuroPasillo,z:(inicioMuro+finMuroOctavo)/2,
+          ancho:espesorPared,fondo:finMuroOctavo-inicioMuro}).name='Muro recto junto al pasadizo del octavo piso';
+        finMuroOctavo=division+mitadEspesor;
+        if(division!==ultimaDivision){
+          bloque(plantaOctava,{...tabique,x:(desdeTabique+caraExteriorEste)/2,z:division,
+            ancho:anchoInterior,fondo:espesorPared}).name='Division transversal del octavo piso';
+        }
+        const zPuerta=(division+retorno)/2+mitadEspesor-1;
+        const zGlobal=torre.z+zPuerta,xGlobal=torre.x+ejeInterior;
+        const escala=ajustarZ(zGlobal+.5,xGlobal)-ajustarZ(zGlobal-.5,xGlobal);
+        const acceso=accesoAzul(ejeInterior,division+mitadEspesor,retorno+mitadEspesor,
+          zPuerta,plantaOctava,1.3/escala);
+        acceso.name='Acceso al octavo piso de Torre A desde el pasillo';
+        acceso.children.find(o=>o.userData.puertaInteractiva).name='Puerta azul con visor del octavo piso de Torre A';
+        bloque(plantaOctava,{...tabique,x:desdeTabique+largoHastaPasadizo/2,z:retorno,
+          ancho:largoHastaPasadizo,fondo:espesorPared}).name='Retorno del entrante del octavo piso';
+      }
+      const inicioRetornoEsquina=ejeInterior-mitadEspesor,finRetornoEsquina=desdeTabique+anchoInterior*.85;
+      bloque(plantaOctava,{...tabique,x:(inicioRetornoEsquina+finRetornoEsquina)/2,z:ultimaDivision,
+        ancho:finRetornoEsquina-inicioRetornoEsquina,fondo:espesorPared}).name='Retorno del muro del octavo piso';
+      const aberturasDecimo=[];
+      let finMuroDecimo=d/2;
+      for(const [z,remates] of [[23.5,[28]],[3,[7]],[-14.5,[-10.5,-17.8]],[ultimaDivision,[ultimaDivision+4.3]]]){
+        const inicioHueco=Math.min(z,...remates),finHueco=Math.max(z,...remates);
+        aberturasDecimo.unshift([inicioHueco,finHueco]);
+        const inicioMuro=finHueco-mitadEspesor;
+        bloque(plantaDecima,{...tabique,x:xMuroPasillo,z:(inicioMuro+finMuroDecimo)/2,
+          ancho:espesorPared,fondo:finMuroDecimo-inicioMuro}).name='Muro junto al pasadizo del décimo piso';
+        finMuroDecimo=inicioHueco+mitadEspesor;
+        if(z!==ultimaDivision){
+          const inicioDivision=remates.length===2?ejeInterior-mitadEspesor:desdeTabique;
+          bloque(plantaDecima,{...tabique,x:(inicioDivision+caraExteriorEste)/2,z,
+            ancho:caraExteriorEste-inicioDivision,fondo:espesorPared}).name='División transversal del décimo piso';
+        }
+        for(const remate of remates){
+          const lado=Math.sign(remate-z);
+          const desde=Math.min(z,remate)+lado*mitadEspesor,hasta=Math.max(z,remate)+lado*mitadEspesor;
+          let zPuerta=(desde+hasta)/2;
+          if(z===ultimaDivision)zPuerta-=.65;
+          else if(remates.length===1||lado>0)zPuerta-=1;
+          const zGlobal=torre.z+zPuerta,xGlobal=torre.x+ejeInterior;
+          const escala=ajustarZ(zGlobal+.5,xGlobal)-ajustarZ(zGlobal-.5,xGlobal);
+          const acceso=accesoAzul(ejeInterior,desde,hasta,zPuerta,plantaDecima,1.3/escala);
+          acceso.name='Acceso al décimo piso de Torre A desde el pasillo';
+          acceso.children.find(o=>o.userData.puertaInteractiva).name='Puerta azul con visor del décimo piso de Torre A';
+          bloque(plantaDecima,{...tabique,x:desdeTabique+largoHastaPasadizo/2,z:remate,
+            ancho:largoHastaPasadizo,fondo:espesorPared}).name='Retorno del entrante del décimo piso';
+        }
+      }
+      // Continúa el revestimiento interior hasta el remate del último nivel.
+      bloque(plantaOnce,{x:(hueco.oeste+caraInterior)/2,z:(caraInteriorLateral+hueco.bordeRetorno)/2,
+        y:cotaPiso(2)+(h-hueco.espesorLosa)/2,ancho:caraInterior-hueco.oeste,
+        fondo:fondoCierreEscalera,alto:h-hueco.espesorLosa,material:acabadoParedEscalera})
+        .name='Cierre blanco bajo el remate de la escalera';
+      const caraMuroPosterior=inicioMuro+espesor;
+      const fondoRemateEscalera=hueco.bordeRetorno-caraMuroPosterior;
+      bloque(plantaOnce,{x:(hueco.oeste+caraInterior)/2,z:caraMuroPosterior+fondoRemateEscalera/2,
+        y:cotaPiso(2)+h-hueco.espesorLosa/2,ancho:caraInterior-hueco.oeste,
+        fondo:fondoRemateEscalera,alto:hueco.espesorLosa,material:materialCierre})
+        .name='Remate superior entre la escalera y el muro posterior';
+      const espesorTecho=.18;
+      bloque(plantaOnce,{x:(bordeOesteLosa+caraInterior)/2,z:(caraMuroPosterior+caraAdmision)/2,
+        y:cotaPiso(2)+h+espesorTecho/2,ancho:caraInterior-bordeOesteLosa,
+        fondo:caraAdmision-caraMuroPosterior,alto:espesorTecho,color:'#ffffff'})
+        .name='Techo blanco de la escalera y los dos ambientes posteriores de Torre A';
+      const sueloOnce=sueloAbierto.clone();
+      sueloOnce.material=pisoBlancoOnce;
+      sueloOnce.geometry=geometriaSueloConEntrantes([]);
+      plantaOnce.add(sueloOnce);
+      const altoPretil=1.5,espesorPretil=1;
+      bloque(plantaOnce,{x:caraExteriorEste-espesorPretil/2,y:cotaPiso(2)+altoPretil/2,
+        z:(hueco.sur+frenteLosa)/2,ancho:espesorPretil,alto:altoPretil,
+        fondo:frenteLosa-hueco.sur,material:grisFachada}).name='Pretil lateral del piso 11';
+      const ejePretil=caraExteriorEste-espesorPretil/2;
+      const altoViga=espesorPretil;
+      const subidaViga=(w/2-bordeOesteLosa)*desnivelRemateFrontalA;
+      const altoColumna=h+subidaViga-altoPretil-altoViga;
+      const medirPretil=medirPaneles(torre,ejePretil,bordePosteriorLosa,-Math.PI/2);
+      const largoPretil=(ajustarZ(torre.z+frenteLosa,torre.x+ejePretil)
+        -ajustarZ(torre.z+bordePosteriorLosa,torre.x+ejePretil))*CONFIG.escalaLongitudinalCampus;
+      const fondoColumna=espesorPretil/CONFIG.escalaLongitudinalCampus;
+      const caraInteriorFrontal=CONFIG.fondoCampus/2-torre.z-espesorMuroFrontalA/2;
+      const seccionViga={y:cotaPiso(2)+h-altoViga/2,z:(bordePosteriorLosa+caraInteriorFrontal)/2,
+        ancho:espesorPretil,alto:altoViga,fondo:caraInteriorFrontal-bordePosteriorLosa,material:grisFachada};
+      bloque(plantaOnce,{...seccionViga,x:ejePretil,y:seccionViga.y+subidaViga,z:(hueco.sur+caraInteriorFrontal)/2,
+        fondo:caraInteriorFrontal-hueco.sur}).name='Viga sobre las columnas del piso 11';
+      bloque(plantaOnce,{...seccionViga,x:bordeOesteLosa+espesorPretil/2}).name='Viga delantera del piso 11';
+      const centrosColumnas=[caraInteriorFrontal-fondoColumna/2,...[.63,.50].map(fraccion=>
+        bordePosteriorLosa+medirPretil(0,frenteLosa-bordePosteriorLosa,largoPretil*fraccion))];
+      for(const z of centrosColumnas){
+        const columna=bloque(plantaOnce,{x:ejePretil,y:cotaPiso(2)+altoPretil+altoColumna/2,z,
+          ancho:espesorPretil,alto:altoColumna,fondo:fondoColumna,material:grisFachada});
+        columna.name='Columna sobre el pretil del piso 11';
+        columna.userData.conservarForma=true;
+      }
+      const sueloDecimo=sueloAbierto.clone();
+      sueloDecimo.geometry=geometriaSueloConEntrantes(aberturasDecimo);
+      plantaDecima.add(sueloDecimo);
+      bloque(plantaDecima,{...tabique,x:(inicioRetornoEsquina+finRetornoEsquina)/2,z:ultimaDivision,
+        ancho:finRetornoEsquina-inicioRetornoEsquina,fondo:espesorPared}).name='Retorno del muro del décimo piso';
       for(const [i,[,fin]] of aberturas.entries()){
         const desde=fin-mitadEspesor,hasta=aberturas[i+1]?aberturas[i+1][0]+mitadEspesor:d/2;
         if(fin===finEntrante){
@@ -891,9 +1845,8 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
         }
       }
       // El muro transversal termina en el plano de la puerta y deja libre el paso lateral.
-      const inicioRetornoSeptimo=ejeInterior-mitadEspesor,finRetornoSeptimo=desdeTabique+anchoInterior*.85;
-      bloque(plantaAbierta,{...tabique,x:(inicioRetornoSeptimo+finRetornoSeptimo)/2,z:ultimaDivision,
-        ancho:finRetornoSeptimo-inicioRetornoSeptimo,fondo:espesorPared}).name='Retorno del muro del séptimo piso';
+      bloque(plantaAbierta,{...tabique,x:(inicioRetornoEsquina+finRetornoEsquina)/2,z:ultimaDivision,
+        ancho:finRetornoEsquina-inicioRetornoEsquina,fondo:espesorPared}).name='Retorno del muro del séptimo piso';
       accesoAzul(ejeInterior,ultimaDivision+mitadEspesor,esquina.giro+mitadEspesor,
         esquina.zPuerta,plantaAbierta);
       bloque(plantaAbierta,{...tabique,x:desdeTabique+largoHastaPasadizo/2,z:esquina.giro,
@@ -986,6 +1939,15 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
           rotulo.userData.ambiente=nombre.toLowerCase();
         }
       }
+      // El mismo contorno delimita ambos acabados, hasta la cara exterior de la losa.
+      function registrarPasadizo(geometria){
+        const puntos=geometria.parameters.shapes.getPoints().map(p=>
+          new THREE.Vector2(p.x===caraExteriorEste?caraExteriorOeste:p.x,p.y));
+        suelosPasadizo.set(geometria,new THREE.ShapeGeometry(new THREE.Shape(puntos)).rotateX(-Math.PI/2));
+      }
+      for(const geometria of [...suelosCuarto.values(),sueloAbierto.geometry,sueloOctavo.geometry,sueloDecimo.geometry,sueloOnce.geometry]){
+        registrarPasadizo(geometria);
+      }
       // El borde oeste de cada aula sigue los entrantes de la pared del pasillo.
       const aulas=[
         ['A-200',ultimaDivision,segundaDivision,[[ultimaDivision,ejeInterior]]],
@@ -1007,7 +1969,8 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
         forma.closePath();
         const sueloAula=new THREE.Mesh(new THREE.ShapeGeometry(forma).rotateX(-Math.PI/2),
           new THREE.MeshStandardMaterial({color:'#c7c5be',roughness:.88,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
-        sueloAula.position.y=cotaPiso(2)+.003;
+        registrarPasadizo(sueloAula.geometry);
+        sueloAula.position.y=cotaPiso(2);
         sueloAula.name=nombre;
         sueloAula.receiveShadow=true;
         sueloAula.userData.sinColision=true;
@@ -1046,9 +2009,29 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
   }
 
   if(segundoA){
-    for(const [numero,ordinal] of [[3,'tercer'],[4,'cuarto'],[5,'quinto'],[6,'sexto'],[7,'séptimo']]){
-      const origen=numero>=5&&numero<=6?grupo.getObjectByName(`Piso ${numero-1} - Torre A`):segundoA;
+    for(const [numero,ordinal] of [[3,'tercer'],[4,'cuarto'],[5,'quinto'],[6,'sexto'],[7,'séptimo'],[8,'octavo'],[9,'noveno'],[10,'décimo'],[11,'undécimo']]){
+      const origen=numero>=5&&numero!==7?grupo.getObjectByName(`Piso ${numero-1} - Torre A`):segundoA;
       const nivel=origen.clone();
+      if(numero===11){
+        nivel.getObjectByName('Vidriera exterior del décimo piso de Torre A').removeFromParent();
+        nivel.getObjectByName('Remate frontal junto al pasadizo').removeFromParent();
+        nivel.getObjectByName(plantaDecima.name).removeFromParent();
+        nivel.children.find(o=>o.userData.accesoDobleAdmision).removeFromParent();
+        const losa=nivel.getObjectByName('Losa del décimo piso de Torre A');
+        for(const pieza of losa.children){
+          pieza.material=pieza.material.slice();
+          pieza.material[2]=pisoBlancoOnce;
+        }
+        nivel.add(plantaOnce);
+      }
+      if(numero===8){
+        nivel.remove(nivel.getObjectByName(plantaAbierta.name));
+        nivel.add(plantaOctava);
+      }
+      if(numero===10){
+        nivel.remove(nivel.getObjectByName('Planta abierta del noveno piso'));
+        nivel.add(plantaDecima);
+      }
       if(numero===5)nivel.add(cierreQuinto);
       if(numero===6)nivel.add(tabiquesSexto);
       nivel.name=`Piso ${numero} - Torre A`;
@@ -1063,11 +2046,13 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
       }
       nivel.traverse(objeto=>{
         if(numero===4&&suelosCuarto.has(objeto.name))objeto.geometry=suelosCuarto.get(objeto.name);
-        objeto.name=objeto.name.replace(/(?:segundo|cuarto|quinto|sexto) piso/,ordinal+' piso')
+        objeto.name=objeto.name.replace(/\b(?:segundo|cuarto|quinto|sexto|séptimo|octavo|noveno|décimo) piso/,ordinal+' piso')
           .replace('A-'+(numero>=5?numero-1:2),'A-'+numero);
         if(objeto.userData.grupoPuertas)objeto.userData.grupoPuertas=objeto.parent.uuid;
         const info=objeto.userData.info;
-        if(info&&numero===7){
+        if(info&&numero>=7){
+          info.id=`a-planta-abierta-${numero}`;
+          info.tipo=ordinal[0].toUpperCase()+ordinal.slice(1)+' piso';
           objetosSeleccionables.push(objeto);
         }else if(info){
           info.nombre=objeto.name;
@@ -1078,6 +2063,18 @@ export function crearPiso1(torre, objetosSeleccionables, capaEtiquetas){
         }
       });
       grupo.add(nivel);
+    }
+    for(let numero=2;numero<=11;numero++){
+      const nivel=grupo.getObjectByName(`Piso ${numero} - Torre A`);
+      const aulas=[];
+      nivel.traverse(o=>{if(suelosPasadizo.has(o.geometry))aulas.push(o);});
+      for(const aula of aulas){
+        const paso=new THREE.Mesh(suelosPasadizo.get(aula.geometry),numero===11?pisoBlancoOnce:acabadoFranjasElevadores);
+        paso.name='Suelo del pasadizo junto a las aulas';
+        paso.position.copy(aula.position);
+        paso.receiveShadow=true;
+        aula.parent.add(paso);
+      }
     }
   }
 
@@ -1124,7 +2121,7 @@ function crearEscaleraTrasPuerta(padre,acceso,ancho,anchoEdificio){
   const remateLateral=.12+espesorDivision;
   const anchoCierre=2*ancho+separacion+remateLateral,anchoPuerta=1.35,altoPuerta=1.92;
   const centroPuerta=-anchoCierre/2+.32+anchoPuerta/2;
-  const cierre=paredConPuerta(escalera,{x:largo+.15,z:(ancho+separacion+remateLateral)/2,
+  const cierre=paredConPuerta(escalera,{x:largo,z:(ancho+separacion+remateLateral)/2,
     largo:anchoCierre,baseY:-.075,alto:CONFIG.altoPiso,
     rotacion:-Math.PI/2,puertaCentro:centroPuerta,anchoPuerta,altoPuerta,
     colorMuro:'#40444c',colorMarco:'#41484d',colorPuerta:'#303e4d',
@@ -1140,17 +2137,49 @@ function crearEscaleraTrasPuerta(padre,acceso,ancho,anchoEdificio){
   crearRamal(escalera,[7,7],entrada,salida,'Descanso de giro',false,
     {...diseño,retranqueoExterior:.11,centroAbierto:false,cotaCoronacionCentral:nivelPiso-espesorLosa,
       topeExterior:nivelPiso-espesorLosa});
-  const bordeExteriorRetorno=ancho*1.5+separacion+.12;
-  bloque(escalera,{x:largo/2,y:CONFIG.altoPiso/2-.085,
-    z:bordeExteriorRetorno+espesorDivision/2,ancho:largo,alto:CONFIG.altoPiso,
-    fondo:espesorDivision,color:'#d1d0c9'}).name='Pared divisoria entre escalera y biblioteca';
+  const bordeEscalera=ancho*1.5+separacion;
+  const finCierreDescanso=bordeEscalera+remateLateral;
+  const ejeCierre=escalera.position.x-anchoEdificio/2,espesorCierre=.16;
+  const caraPasillo=ejeCierre-espesorCierre/2;
+  // Bajo el pasillo la pared termina en la cara inferior de la losa.
+  // A partir de su borde interior, la división continúa hasta el siguiente entrepiso.
+  for(const [inicio,fin,cima] of [[0,caraPasillo,nivelPiso-espesorLosaPlanta],
+    [caraPasillo,largo,nivelPiso+CONFIG.altoPiso]]){
+    const base=-.085;
+    bloque(escalera,{x:(inicio+fin)/2,y:(base+cima)/2,z:(bordeEscalera+finCierreDescanso)/2,
+      ancho:fin-inicio,alto:cima-base,fondo:remateLateral,material:diseño.acabadoPared})
+      .name='Pared divisoria entre escalera y biblioteca';
+  }
   const retorno=new THREE.Group();
   retorno.name='Escalera de retorno al segundo piso';
   retorno.position.set(largo,14*subida,ancho+separacion);
   retorno.rotation.y=Math.PI;escalera.add(retorno);
   const subidaRetorno=(nivelPiso-retorno.position.y)/12;
   const perfilRetorno=crearRamal(retorno,[3,9],salida,descanso,'Llegada al segundo piso',true,
-    {...diseño,subida:subidaRetorno,remateBarandilla:.2});
+    {...diseño,subida:subidaRetorno,remateBarandilla:.2,cierreLateralContinuo:true});
+  // Repite el tramo sobre el mismo carril; el descanso de B2 ya aporta el piso de entrada.
+  const tramoSobreDescanso=new THREE.Group();
+  tramoSobreDescanso.name='Escalera desde el descanso de giro · B2';
+  tramoSobreDescanso.position.set(largo,nivelPiso,ancho+separacion);
+  tramoSobreDescanso.rotation.y=Math.PI;
+  const desnivelTercero=cotaPiso(3)-cotaPiso(2);
+  const perfilSubida=crearRamal(tramoSobreDescanso,[{cantidad:8,huella:3*huella/8,subida:desnivelTercero/32},18],salida,descanso,'Llegada a la losa de B3',true,
+    {...diseño,huella:huella/2,subida:desnivelTercero/24,remateBarandilla:.2,lateralAbierto:true});
+  tramoSobreDescanso.getObjectByName('Descanso de acceso').removeFromParent();
+  tramoSobreDescanso.getObjectByName('Llegada a la losa de B3').removeFromParent();
+  // El canto continuo tapa las juntas bajo las huellas y termina en el rellano.
+  const canto=new THREE.Shape();
+  const borde=perfilSubida.slice(1);
+  canto.moveTo(borde[0][0],borde[0][1]-.02);
+  for(const [px,py] of borde.slice(1))canto.lineTo(px,py-.02);
+  for(const [px,py] of [...borde].reverse())canto.lineTo(px,py-espesorLosa-.04);
+  canto.closePath();
+  for(const z of [-ancho/2-.003,ancho/2-.042]){
+    const lateral=new THREE.Mesh(new THREE.ExtrudeGeometry(canto,{depth:.045,bevelEnabled:false}),piedra);
+    lateral.position.z=z;
+    tramoSobreDescanso.add(lateral);
+  }
+  escalera.add(tramoSobreDescanso);
   // El relleno comienza después del descanso de giro, junto al canto interior del retorno.
   const baseRelleno=-retorno.position.y,altoZocalo=1.28,espesorRelleno=.12;
   const finRetorno=perfilRetorno[perfilRetorno.length-1][0];
@@ -1171,32 +2200,74 @@ function crearEscaleraTrasPuerta(padre,acceso,ancho,anchoEdificio){
   // La losa llega hasta la cara interior del cierre y el eje del pasamanos exterior.
   const fondoPiso=largo-finRetorno;
   // Cierre transversal del descanso, alineado con el extremo del núcleo de elevadores.
-  const bordeElevadores=-ancho/2,bordeEscalera=ancho*1.5+separacion;
+  const bordeElevadores=-ancho/2;
   const altoParedDescanso=4.1;
-  const ejeCierre=escalera.position.x-anchoEdificio/2,espesorCierre=.16;
   const inicioPiso=ejeCierre+espesorCierre/2;
-  const bordeBaranda=bordeEscalera-diseño.retiroPasamanos;
   bloque(escalera,{x:ejeCierre,y:nivelPiso+altoParedDescanso/2,
-    z:(bordeElevadores+bordeEscalera)/2,ancho:espesorCierre,alto:altoParedDescanso,
-    fondo:bordeEscalera-bordeElevadores,color:'#ffffff'})
+    z:(bordeElevadores+finCierreDescanso)/2,ancho:espesorCierre,alto:altoParedDescanso,
+    fondo:finCierreDescanso-bordeElevadores,color:'#ffffff'})
     .name='Pared blanca transversal del descanso superior';
-  bloque(escalera,{x:(inicioPiso+fondoPiso)/2,y:nivelPiso-espesorLosa/2,z:(bordeElevadores+bordeBaranda)/2,
-    ancho:fondoPiso-inicioPiso,alto:espesorLosa,fondo:bordeBaranda-bordeElevadores,material:piedra})
+  const baseCierreSuperior=nivelPiso+altoParedDescanso;
+  const cimaCierreSuperior=cotaPiso(3)-escalera.position.y+altoParedDescanso;
+  bloque(escalera,{x:ejeCierre,y:(baseCierreSuperior+cimaCierreSuperior)/2,
+    z:(bordeElevadores+finCierreDescanso)/2,ancho:espesorCierre,alto:cimaCierreSuperior-baseCierreSuperior,
+    fondo:finCierreDescanso-bordeElevadores,color:'#ffffff'})
+    .name='Pared blanca entre la escalera y el pasillo superior · B3';
+  const finPisoSuperior=fondoPiso+descanso;
+  bloque(escalera,{x:(inicioPiso+finPisoSuperior)/2,y:cotaPiso(3)-escalera.position.y-espesorLosa/2,
+    z:(bordeElevadores+bordeEscalera)/2,ancho:finPisoSuperior-inicioPiso,
+    alto:espesorLosa,fondo:bordeEscalera-bordeElevadores,material:piedra})
+    .name='Piso junto a la pared blanca del descanso · B3';
+  bloque(escalera,{x:(inicioPiso+fondoPiso)/2,y:nivelPiso-espesorLosa/2,z:(bordeElevadores+bordeEscalera)/2,
+    ancho:fondoPiso-inicioPiso,alto:espesorLosa,fondo:bordeEscalera-bordeElevadores,material:piedra})
     .name='Piso de llegada de la escalera junto a los elevadores';
-  bloque(escalera,{x:(fondoPiso+largo)/2,y:nivelPiso-espesorLosa/2,z:0,
-    ancho:largo-fondoPiso,alto:espesorLosa,fondo:ancho,material:piedra})
+  const cantoRetorno=ancho/2+separacion;
+  bloque(escalera,{x:(finPisoSuperior+largo)/2,y:cotaPiso(3)-escalera.position.y-espesorLosa/2,
+    z:(bordeElevadores+cantoRetorno)/2,ancho:largo-finPisoSuperior,
+    alto:espesorLosa,fondo:cantoRetorno-bordeElevadores,material:piedra})
+    .name='Piso lateral junto a la escalera · B3';
+  bloque(escalera,{x:largo-salida/2,y:nivelPiso-espesorLosa/2,z:(cantoRetorno+bordeEscalera)/2,
+    ancho:salida,alto:espesorLosa,fondo:bordeEscalera-cantoRetorno,material:piedra})
+    .name='Piso sobre el descanso de giro · B2';
+  bloque(escalera,{x:(fondoPiso+largo)/2,y:nivelPiso-espesorLosa/2,z:(bordeElevadores+cantoRetorno)/2,
+    ancho:largo-fondoPiso,alto:espesorLosa,fondo:cantoRetorno-bordeElevadores,material:piedra})
     .name='Piso superior sobre el tramo junto a los elevadores';
   bloque(escalera,{x:largo-salida/2,y:14*subida-espesorLosa/2,z:(ancho+separacion)/2,
     ancho:salida,alto:espesorLosa,fondo:separacion,material:piedra}).name='Unión del descanso de giro';
-  return escalera.position.z-bordeExteriorRetorno-espesorDivision;
 
+  for(const llegada of [4,5,6,7,8,9,10,11]){
+    const desnivel=cotaPiso(llegada)-cotaPiso(3);
+    for(const [nombre,origen] of [['Escalera desde el descanso de giro',2],['Piso sobre el descanso de giro',2],
+      ['Piso junto a la pared blanca del descanso',3],['Piso lateral junto a la escalera',3],
+      ['Pared blanca entre la escalera y el pasillo superior',3]]){
+      const pieza=escalera.getObjectByName(nombre+' · B'+origen).clone();
+      pieza.name=nombre+' · B'+(origen+llegada-3);
+      pieza.position.y+=desnivel;
+      escalera.add(pieza);
+    }
+  }
 
+  return escalera.position.z-finCierreDescanso;
 }
 
 function diseñoEscaleraInterior(ancho){
-  const piedra=new THREE.MeshStandardMaterial({color:'#817c70',roughness:.94});
-  const metal=new THREE.MeshStandardMaterial({color:'#c0bdb3',metalness:.48,roughness:.35});
-  return {ancho,huella:.52,subida:CONFIG.altoPiso/26,espesorLosa:.26,descanso:1.6,retiroPasamanos:.12,piedra,metal,acabadoPared:acabadoParedEscalera};
+  const piedra=new THREE.MeshStandardMaterial({color:'#868c93',roughness:.94});
+  const metal=new THREE.MeshStandardMaterial({color:'#c4c8cb',metalness:.48,roughness:.35});
+  return {ancho,huella:.52,subida:CONFIG.altoPiso/26,espesorLosa:.26,descanso:1.6,retiroPasamanos:.12,piedra,metal,acabadoPared:acabadoParedEscalera,
+    franja:new THREE.MeshStandardMaterial({color:'#646e7b',roughness:.9,side:THREE.DoubleSide})};
+}
+
+// Acabado en la cara de la pared que mira a los peldaños.
+function franjaEscalera(ramal,x1,y1,x2,y2,z,material){
+  const perfil=new THREE.Shape();
+  perfil.moveTo(x1,y1);perfil.lineTo(x2,y2);
+  perfil.lineTo(x2,y2+1.28);perfil.lineTo(x1,y1+1.28);
+  perfil.closePath();
+  const franja=new THREE.Mesh(new THREE.ShapeGeometry(perfil),material);
+  franja.position.z=z;
+  franja.name='Franja ploma interior de la escalera';
+  franja.userData.sinColision=true;
+  ramal.add(franja);
 }
 
 function crearRamal(ramal,peldaños,accesoPlano,rellanoFinal,nombreSalida,regreso,diseño){
@@ -1219,11 +2290,14 @@ function crearRamal(ramal,peldaños,accesoPlano,rellanoFinal,nombreSalida,regres
     perfil.push([x,y]);
   }
   for(let tramo=0;tramo<peldaños.length;tramo++){
-    for(let i=1;i<=peldaños[tramo];i++){
-      y+=subida;
-      plataforma(`Escalón ${i} · tramo ${tramo+1}`,huella,subida);
+    const medidas=peldaños[tramo];
+    const cantidad=medidas.cantidad??medidas;
+    const paso=medidas.huella??huella,altura=medidas.subida??subida;
+    for(let i=1;i<=cantidad;i++){
+      y+=altura;
+      plataforma(`Escalón ${i} · tramo ${tramo+1}`,paso,altura);
     }
-    perfil.push([x,y]);
+    perfil.push([x,y,paso,altura]);
     const ultimo=tramo===peldaños.length-1;
     plataforma(ultimo?nombreSalida:'Descanso intermedio',ultimo?rellanoFinal:descanso);
     perfil.push([x,y]);
@@ -1235,11 +2309,11 @@ function crearRamal(ramal,peldaños,accesoPlano,rellanoFinal,nombreSalida,regres
     const finPared=ladoGiro && !regreso ? perfil.length-1 : perfil.length;
     const inicioPared=ladoGiro && regreso ? 2 : 1;
     for(let i=inicioPared;i<finPared;i++){
-      const [x1,y1]=perfil[i-1],[x2,y2]=perfil[i];
+      const [x1,y1]=perfil[i-1],[x2,y2,paso,altura]=perfil[i];
       const retiro=lado===-1 ? diseño.retranqueoExterior||0 : 0;
       const borde=lado*(ancho/2-retiro);
-      const abierto=ladoGiro && diseño.centroAbierto;
-      if(!abierto&&(ladoGiro||!diseño.paredAdmision)){
+      const abierto=ladoGiro ? diseño.centroAbierto : diseño.lateralAbierto;
+      if(!abierto&&(ladoGiro||(!diseño.paredAdmision&&!diseño.cierreLateralContinuo))){
         const forma=new THREE.Shape();
         forma.moveTo(x1,y1-espesorLosa);forma.lineTo(x2,y2-espesorLosa);
         forma.lineTo(x2,y2+1.28);forma.lineTo(x1,y1+1.28);forma.closePath();
@@ -1259,10 +2333,20 @@ function crearRamal(ramal,peldaños,accesoPlano,rellanoFinal,nombreSalida,regres
         pared.lineTo(x1,coronacion(y1));pared.closePath();
         pañoLateral(pared,diseño.acabadoPared);
       }
+      if(diseño.franja&&!abierto){
+        const z=borde+(retiro?.12:0)-lado*.003;
+        if(diseño.paredAdmision&&i===perfil.length-1){
+          const centro=(x1+x2)/2,margen=.69;
+          franjaEscalera(ramal,x1,y1,centro-margen,y1,z,diseño.franja);
+          franjaEscalera(ramal,centro+margen,y2,x2,y2,z,diseño.franja);
+        }else{
+          franjaEscalera(ramal,x1,y1,x2,y2,z,diseño.franja);
+        }
+      }
       // El pasamanos junto a Admisión termina en el último peldaño.
       if(diseño.paredAdmision&&!ladoGiro&&i===perfil.length-1)continue;
       // Recorta solo la barandilla abierta del último rellano de Torre B.
-      const recortada=abierto&&i===perfil.length-1&&diseño.remateBarandilla!==undefined;
+      const recortada=ladoGiro&&abierto&&i===perfil.length-1&&diseño.remateBarandilla!==undefined;
       const finBaranda=recortada?Math.min(x2,x1+diseño.remateBarandilla):x2;
       const pasamanos=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,Math.hypot(finBaranda-x1,y2-y1),12),metal);
       const ejeBaranda=borde-lado*(retiro?.24:diseño.retiroPasamanos);
@@ -1272,7 +2356,7 @@ function crearRamal(ramal,peldaños,accesoPlano,rellanoFinal,nombreSalida,regres
         const px=x1+(finBaranda-x1)*t;
         const cima=y1+(y2-y1)*t+1.03;
         if(abierto){
-          const base=y2===y1 ? y1 : y1+Math.ceil((px-x1)/huella)*subida;
+          const base=y2===y1 ? y1 : y1+Math.ceil((px-x1)/paso)*altura;
           bloque(ramal,{x:px,y:(base+cima)/2,z:lado*(ancho/2-.12),
             ancho:.055,alto:cima-base,fondo:.055,material:metal});
         }else{
@@ -1285,7 +2369,7 @@ function crearRamal(ramal,peldaños,accesoPlano,rellanoFinal,nombreSalida,regres
   return perfil;
 }
 
-function crearEscaleraTopico(padre,caraInterior,centroPuerta,caraMuroLateral){
+function crearEscaleraTopico(padre,caraInterior,centroPuerta){
   const escalera=new THREE.Group();
   escalera.name='Escalera de nueve escalones junto a la puerta azul';
   const anchoOriginal=1.35,ampliacion=.32;
@@ -1308,18 +2392,21 @@ function crearEscaleraTopico(padre,caraInterior,centroPuerta,caraMuroLateral){
   retorno.position.set(finTramo,nivelLateral,diseño.ancho);
   retorno.rotation.y=Math.PI;
   escalera.add(retorno);
+  franjaEscalera(retorno,-diseño.descanso,0,0,0,-diseño.ancho/2+.003,diseño.franja);
   const fondoLlegada=diseño.descanso;
   // Amplía el descanso hacia el interior, conservando su borde junto a la fachada.
   const inicioTercerTramo=fondoLlegada-.55;
+  // Ambos descansos del giro llegan a la cara interior de la fachada.
+  const fondoGiro=inicioTercerTramo+caraInterior-escalera.position.x;
   const huellaSuperior=(finTramo-inicioTercerTramo)/peldaños;
   const diseñoSuperior={...diseño,huella:huellaSuperior};
-  crearRamal(retorno,[peldaños],0,fondoLlegada,'Llegada del tramo de retorno del Tópico',false,
-    diseñoSuperior);
+  crearRamal(retorno,[peldaños],0,fondoGiro,'Llegada del tramo de retorno del Tópico',false,
+    {...diseñoSuperior,cierreLateralContinuo:true});
 
   // Cierra el volumen bajo el retorno, desde el canto interior hasta el muro oscuro.
   const bordeInterior=diseño.ancho/2;
-  const fondoRelleno=escalera.position.z-caraMuroLateral-bordeInterior;
-  const inicioRelleno=inicioTercerTramo-fondoLlegada;
+  const fondoRelleno=diseño.ancho;
+  const inicioRelleno=inicioTercerTramo-fondoGiro;
   const finRelleno=finTramo+diseño.descanso;
   const altoZocalo=1.28;
   bloque(escalera,{x:(inicioRelleno+finRelleno)/2,y:altoZocalo/2,z:bordeInterior+fondoRelleno/2,
@@ -1346,15 +2433,30 @@ function crearEscaleraTopico(padre,caraInterior,centroPuerta,caraMuroLateral){
   tercerTramo.position.set(inicioTercerTramo,
     nivelLateral+peldaños*diseño.subida+espesorLateral-diseño.espesorLosa,0);
   escalera.add(tercerTramo);
-  bloque(tercerTramo,{x:-fondoLlegada/2,y:-espesorLateral/2,z:0,
-    ancho:fondoLlegada,alto:espesorLateral,fondo:diseño.ancho,material:diseño.piedra})
+  bloque(tercerTramo,{x:-fondoGiro/2,y:-espesorLateral/2,z:0,
+    ancho:fondoGiro,alto:espesorLateral,fondo:diseño.ancho,material:diseño.piedra})
     .name='Descanso de giro hacia el tercer tramo del Tópico';
+  franjaEscalera(tercerTramo,-fondoGiro,0,0,0,-diseño.ancho/2+.003,diseño.franja);
+  // Revestimiento de la cara interior del testero en el giro hacia el piso 11.
+  const baseTestero=tercerTramo.position.y+9*entrepisoA;
+  const cimaTestero=cotaPiso(2)+9*entrepisoA+CONFIG.altoPiso-escalera.position.y;
+  const testero=new THREE.Group();
+  testero.name='Acabado interior del descanso superior';
+  testero.position.set(inicioRelleno+.003,baseTestero,diseño.ancho/2);
+  testero.rotation.y=Math.PI/2;
+  escalera.add(testero);
+  const alturaTestero=cimaTestero-baseTestero;
+  const blanco=new THREE.Mesh(new THREE.PlaneGeometry(2*diseño.ancho,alturaTestero),acabadoParedEscalera);
+  blanco.position.y=alturaTestero/2;
+  blanco.userData.sinColision=true;
+  testero.add(blanco);
+  franjaEscalera(testero,-diseño.ancho,0,diseño.ancho,0,.003,diseño.franja);
   const subidaFinal=(cotaPiso(2)-escalera.position.y-tercerTramo.position.y)/peldaños;
   const perfil=crearRamal(tercerTramo,[peldaños],0,diseño.descanso,'Llegada del tercer tramo del Tópico',false,
     {...diseñoSuperior,subida:subidaFinal,paredAdmision:true});
   // Desde el rellano del segundo piso se gira al carril contiguo. El último
   // tramo se repite sobre el original y desemboca en la misma puerta del tercero.
-  for(const [numero,ordinal] of [[3,'tercer'],[4,'cuarto'],[5,'quinto'],[6,'sexto'],[7,'séptimo']]){
+  for(const [numero,ordinal] of [[3,'tercer'],[4,'cuarto'],[5,'quinto'],[6,'sexto'],[7,'séptimo'],[8,'octavo'],[9,'noveno'],[10,'décimo'],[11,'undécimo']]){
     const desnivel=(numero-2)*entrepisoA;
     bloque(escalera,{x:finTramo+fondoLlegada/2,y:desnivel-diseño.espesorLosa/2,z:diseño.ancho,
       ancho:fondoLlegada,alto:diseño.espesorLosa,fondo:diseño.ancho,material:diseño.piedra})
@@ -1364,9 +2466,10 @@ function crearEscaleraTopico(padre,caraInterior,centroPuerta,caraMuroLateral){
     subidaNivel.position.set(finTramo,desnivel,diseño.ancho);
     subidaNivel.rotation.y=Math.PI;
     escalera.add(subidaNivel);
+    franjaEscalera(subidaNivel,-fondoLlegada,0,0,0,-diseño.ancho/2+.003,diseño.franja);
     const peldañosIntermedios=16;
-    crearRamal(subidaNivel,[peldañosIntermedios],0,fondoLlegada,`Descanso hacia el ${ordinal} piso`,false,{
-      ...diseño,huella:(finTramo-inicioTercerTramo)/peldañosIntermedios,
+    crearRamal(subidaNivel,[peldañosIntermedios],0,fondoGiro,`Descanso hacia el ${ordinal} piso`,false,{
+      ...diseño,cierreLateralContinuo:true,huella:(finTramo-inicioTercerTramo)/peldañosIntermedios,
       subida:tercerTramo.position.y/peldañosIntermedios
     });
     const llegadaNivel=tercerTramo.clone();
@@ -1377,7 +2480,7 @@ function crearEscaleraTopico(padre,caraInterior,centroPuerta,caraMuroLateral){
   const perfilPared=perfil.map(([px,py])=>[escalera.position.x-inicioTercerTramo-px,
     escalera.position.y+tercerTramo.position.y+py]);
   const caraEscalera=escalera.position.z+diseño.ancho/2;
-  return {oeste:escalera.position.x-finRelleno,sur:caraEscalera+.12,caraEscalera,perfilPared,
+  return {oeste:escalera.position.x-finRelleno,bordeRetorno:escalera.position.z-1.5*diseño.ancho,sur:caraEscalera+.12,caraEscalera,perfilPared,
     espesorLosa:diseño.espesorLosa,piedra:diseño.piedra};
 }
 
@@ -1436,6 +2539,7 @@ function crearParedAdmision(grupo,hueco,oeste,este,espesor,alto,color){
 
 function crearAccesoDobleAdmision(grupo,x,desde,hasta,alto,espesor,color){
   const pared=new THREE.Group();
+  pared.userData.accesoDobleAdmision=true;
   pared.name='Tabique entre Admisión y A-200 junto al descanso';
   pared.position.set(x,cotaPiso(2),(desde+hasta)/2);
   pared.rotation.y=-Math.PI/2;
@@ -1514,7 +2618,7 @@ function detallesTopico(pared,centroPuerta,cx){
 }
 
 function crearVidrieraFachada(padre,torre,x,inicio,fin,base,alto){
-  const conjunto=new THREE.Group();conjunto.name='Vidriera exterior del segundo piso de Torre A';
+  const conjunto=new THREE.Group();conjunto.name='Vidriera exterior del segundo piso de Torre '+torre.id;
   padre.add(conjunto);
   const centro=(inicio+fin)/2,largo=fin-inicio,perfil=.045,corte=alto*.72;
   const cristal=new THREE.MeshStandardMaterial({color:'#d0dfe0',transparent:true,opacity:.13,
