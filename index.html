@@ -10,6 +10,17 @@
   <script type="importmap">
     {
       "imports": {
+        "./js/azotea-c.js": "./js/azotea-c.js?v=altura-testero-a",
+        "./js/fachada-exterior-c.js": "./js/fachada-exterior-c.js?v=altura-testero-a",
+        "./js/ajuste-estudio.js": "./js/ajuste-estudio.js?v=testeros-base-c",
+        "./js/arquitectura.js": "./js/arquitectura.js?v=puente-superior-c11",
+        "./js/puentes-b-c.js": "./js/puentes-b-c.js?v=altura-testero-a",
+        "./js/pisos-torre-c.js": "./js/pisos-torre-c.js?v=azotea-c11",
+        "./js/config.js": "./js/config.js?v=viga-remate-a",
+        "./js/floors/piso1.js": "./js/floors/piso1.js?v=techo-posterior-a",
+        "./js/floors/registro.js": "./js/floors/registro.js?v=senati-relieve",
+        "./js/exteriores.js": "./js/exteriores.js?v=viga-remate-a",
+        "./js/elevadores.js": "./js/elevadores.js?v=pretil-enrasado-b11",
         "three": "./vendor/three.module.js",
         "three/addons/controls/OrbitControls.js": "./vendor/OrbitControls.js", "three/addons/renderers/CSS2DRenderer.js": "./vendor/CSS2DRenderer.js"
       }
@@ -79,10 +90,19 @@
           <label class="floor-select-label" for="selector-piso">Explora los niveles superiores</label>
           <select id="selector-piso" class="floor-select" aria-describedby="piso-descripcion">
             <option value="">Elige un piso</option>
+            <option value="4">Piso 4 · Torre B</option>
+            <option value="5-b">Piso 5 · Torre B</option>
+            <option value="6-b">Piso 6 · Torre B</option>
+            <option value="7-b">Piso 7 · Torre B</option>
+            <option value="8-b">Piso 8 · Torre B</option>
+            <option value="9-b">Piso 9 · Torre B</option>
+            <option value="10-b">Piso 10 · Torre B</option>
+            <option value="11-b">Piso 11 · Torre B</option>
+            <option value="12-b">Piso 12 · Torre B</option>
             <option value="5">Piso 5 · Aulas y patios abiertos</option>
             <option value="6">Piso 6 · Aulas y patios abiertos</option>
             <option value="7">Piso 7 · Aulas y patios abiertos</option>
-            <option value="8">Piso 8 · Aulas y patios abiertos</option>
+            <option value="8">Piso 8 · Copia del piso 7</option>
             <option value="9">Piso 9 · Aulas y patios abiertos</option>
             <option value="10">Piso 10 · Aulas y patios abiertos</option>
             <option value="11">Piso 11 · Equipos y aulas</option>
@@ -228,6 +248,6 @@
       </main>
     </div>
   </div>
-  <script type="module" src="./js/main.js?v=estudio-01"></script>
+  <script type="module" src="./js/main.js?v=render-campus-1"></script>
 </body>
 </html>
