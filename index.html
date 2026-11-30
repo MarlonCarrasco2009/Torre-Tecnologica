@@ -10,6 +10,7 @@
   <script type="importmap">
     {
       "imports": {
+        "./js/pisos-superiores.js": "./js/pisos-superiores.js?v=fachada-sin-salientes",
         "./js/azotea-c.js": "./js/azotea-c.js?v=altura-testero-a",
         "./js/fachada-exterior-c.js": "./js/fachada-exterior-c.js?v=altura-testero-a",
         "./js/ajuste-estudio.js": "./js/ajuste-estudio.js?v=testeros-base-c",
@@ -19,7 +20,7 @@
         "./js/config.js": "./js/config.js?v=viga-remate-a",
         "./js/floors/piso1.js": "./js/floors/piso1.js?v=techo-posterior-a",
         "./js/floors/registro.js": "./js/floors/registro.js?v=senati-relieve",
-        "./js/exteriores.js": "./js/exteriores.js?v=viga-remate-a",
+        "./js/exteriores.js": "./js/exteriores.js?v=pisos-por-torre",
         "./js/elevadores.js": "./js/elevadores.js?v=pretil-enrasado-b11",
         "three": "./vendor/three.module.js",
         "three/addons/controls/OrbitControls.js": "./vendor/OrbitControls.js", "three/addons/renderers/CSS2DRenderer.js": "./vendor/CSS2DRenderer.js"
@@ -50,6 +51,58 @@
           <h2>Torres Tecnológicas</h2>
           <p>Una mirada al conjunto, su estructura y los espacios que lo conectan.</p>
         </div>
+
+        <section class="sidebar-section floor-section" aria-labelledby="titulo-interiores">
+          <h3 id="titulo-interiores">Pisos por torre</h3>
+          <label class="floor-select-label" for="selector-piso">Selecciona una torre y un piso</label>
+          <select id="selector-piso" class="floor-select" aria-describedby="piso-descripcion">
+            <option value="">Conjunto completo</option>
+            <optgroup label="Torre A">
+              <option value="1-a">Piso 1 · Torre A</option>
+              <option value="2-a">Piso 2 · Torre A</option>
+              <option value="3-a">Piso 3 · Torre A</option>
+              <option value="4-a">Piso 4 · Torre A</option>
+              <option value="5-a">Piso 5 · Torre A</option>
+              <option value="6-a">Piso 6 · Torre A</option>
+              <option value="7-a">Piso 7 · Torre A</option>
+              <option value="8-a">Piso 8 · Torre A</option>
+              <option value="9-a">Piso 9 · Torre A</option>
+              <option value="10-a">Piso 10 · Torre A</option>
+              <option value="11-a">Piso 11 · Torre A</option>
+            </optgroup>
+            <optgroup label="Torre B">
+              <option value="1-b">Piso 1 · Torre B</option>
+              <option value="2-b">Piso 2 · Torre B</option>
+              <option value="3-b">Piso 3 · Torre B</option>
+              <option value="4-b">Piso 4 · Torre B</option>
+              <option value="5-b">Piso 5 · Torre B</option>
+              <option value="6-b">Piso 6 · Torre B</option>
+              <option value="7-b">Piso 7 · Torre B</option>
+              <option value="8-b">Piso 8 · Torre B</option>
+              <option value="9-b">Piso 9 · Torre B</option>
+              <option value="10-b">Piso 10 · Torre B</option>
+              <option value="11-b">Piso 11 · Torre B</option>
+            </optgroup>
+            <optgroup label="Torre C">
+              <option value="1-c">Piso 1 · Torre C</option>
+              <option value="2-c">Piso 2 · Torre C</option>
+              <option value="3-c">Piso 3 · Torre C</option>
+              <option value="4-c">Piso 4 · Torre C</option>
+              <option value="5-c">Piso 5 · Torre C</option>
+              <option value="6-c">Piso 6 · Torre C</option>
+              <option value="7-c">Piso 7 · Torre C</option>
+              <option value="8-c">Piso 8 · Torre C</option>
+              <option value="9-c">Piso 9 · Torre C</option>
+              <option value="10-c">Piso 10 · Torre C</option>
+              <option value="11-c">Piso 11 · Torre C</option>
+            </optgroup>
+          </select>
+          <div id="controles-piso" class="floor-view-controls" role="group" aria-label="Vista del piso seleccionado" hidden>
+            <button type="button" id="btn-piso-planta" aria-pressed="false">Vista de planta</button>
+            <button type="button" id="btn-piso-perspectiva" aria-pressed="false">Vista 3D</button>
+          </div>
+          <p id="piso-descripcion" class="floor-description" role="status">Elige un piso para ver su distribución sin techo.</p>
+        </section>
 
         <section class="sidebar-section" aria-labelledby="titulo-torre-c">
           <h3 id="titulo-torre-c">Torre C · Primer piso</h3>
@@ -85,41 +138,11 @@
           <button type="button" id="btn-recorrer-jardines" class="secondary-btn">Entrar a los jardines</button>
         </section>
 
-        <section class="sidebar-section floor-section" aria-labelledby="titulo-interiores">
-          <h3 id="titulo-interiores">Interiores por piso</h3>
-          <label class="floor-select-label" for="selector-piso">Explora los niveles superiores</label>
-          <select id="selector-piso" class="floor-select" aria-describedby="piso-descripcion">
-            <option value="">Elige un piso</option>
-            <option value="4">Piso 4 · Torre B</option>
-            <option value="5-b">Piso 5 · Torre B</option>
-            <option value="6-b">Piso 6 · Torre B</option>
-            <option value="7-b">Piso 7 · Torre B</option>
-            <option value="8-b">Piso 8 · Torre B</option>
-            <option value="9-b">Piso 9 · Torre B</option>
-            <option value="10-b">Piso 10 · Torre B</option>
-            <option value="11-b">Piso 11 · Torre B</option>
-            <option value="12-b">Piso 12 · Torre B</option>
-            <option value="5">Piso 5 · Aulas y patios abiertos</option>
-            <option value="6">Piso 6 · Aulas y patios abiertos</option>
-            <option value="7">Piso 7 · Aulas y patios abiertos</option>
-            <option value="8">Piso 8 · Copia del piso 7</option>
-            <option value="9">Piso 9 · Aulas y patios abiertos</option>
-            <option value="10">Piso 10 · Aulas y patios abiertos</option>
-            <option value="11">Piso 11 · Equipos y aulas</option>
-          </select>
-          <div id="controles-piso" class="floor-view-controls" role="group" aria-label="Vista del piso seleccionado" hidden>
-            <button type="button" id="btn-piso-planta" aria-pressed="false">Vista de planta</button>
-            <button type="button" id="btn-piso-perspectiva" aria-pressed="false">Vista 3D</button>
-          </div>
-          <p id="piso-descripcion" class="floor-description" role="status" aria-live="polite">Distribuciones adaptadas de tus croquis.</p>
-        </section>
-
         <div class="sidebar-section model-section">
           <h3>Presentación del modelo</h3>
           <div class="model-modes" role="group" aria-label="Presentación del modelo">
             <button type="button" id="btn-modelo-completo" aria-pressed="true"><span class="mode-number">01</span><strong>Conjunto completo</strong><span>Volumen y fachadas</span></button>
             <button type="button" id="btn-modelo-base" aria-pressed="false"><span class="mode-number">02</span><strong>Planta baja</strong><span>Distribución y accesos</span></button>
-            <button type="button" id="btn-modelo-estructura" aria-pressed="false"><span class="mode-number">03</span><strong>Estructura</strong><span>Losas, apoyos y puentes</span></button>
           </div>
         </div>
         <div class="sidebar-section">
@@ -248,6 +271,6 @@
       </main>
     </div>
   </div>
-  <script type="module" src="./js/main.js?v=render-campus-1"></script>
+  <script type="module" src="./js/main.js?v=sin-anexos-v4"></script>
 </body>
 </html>
