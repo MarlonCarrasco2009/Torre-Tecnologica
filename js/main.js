@@ -15,7 +15,8 @@ import { crearTorres } from './floors/registro.js';
 import { crearExteriores } from './exteriores.js';
 import { crearRecorrido } from './recorrido.js';
 import { crearPuertasFachada } from './puertas.js';
-import { crearServicioElevadores } from './elevadores.js';
+import { crearServicioElevadores,PISOS_ELEVADOR } from './elevadores.js';
+import { crearCortePiso,encuadrarCorte } from './corte-piso.js';
 import { crearBebederos } from './bebederos.js';
 import { crearArquitectura } from './arquitectura.js';
 import { crearPisosSuperiores } from './pisos-superiores.js';
@@ -111,7 +112,6 @@ const elevadores=crearServicioElevadores(zonaElevadores);
 let interiorElevadores=false;
 const pisosSuperiores=crearPisosSuperiores(campus);
 const jardines=crearJardinesDescanso({escena,extras,patios:pisosSuperiores.obtener(8).userData.patios});
-arquitectura.envolvente.add(pisosSuperiores.crearContexto());
 prepararCampus(campus,{arquitectura,pisosSuperiores,jardines,pisosC});
 // Los paños coplanares comparten una sola captura del reflejo.
 const cristales=[2,3,4,5,6,7,8,9,10].map(piso=>torres.A.getObjectByName(`Piso ${piso} - Torre A`)
@@ -165,89 +165,92 @@ const vanoRampa=[[minX,minZ],[minX,maxZ],[maxX,maxZ],[maxX,minZ]].map(([x,z])=>{
   return new THREE.Vector2(p.x,-p.z);
 });
 bordeEntorno.holes.push(new THREE.Path(vanoRampa));
-entorno.geometry.dispose();entorno.geometry=new THREE.ShapeGeometry(bordeEntorno);
+const terrenoDelCorte=entorno.geometry;
+const terrenoDelCampus=new THREE.ShapeGeometry(bordeEntorno);
+entorno.geometry=terrenoDelCampus;
 const recorrido=crearRecorrido({escena,campus,camara,controles,canvas:renderer.domElement,
   visor,etiquetas,suelo,extras,perimetro,capaEtiquetas,elevadores,jardines,pisosC});
 const jardinesAB=document.getElementById('jardines-ab-originales');
 jardines.usarJardinesOriginalesAB(true);
 jardinesAB.addEventListener('change',()=>{recorrido.salir();jardines.usarJardinesOriginalesAB(jardinesAB.checked);});
-let pisoSeleccionado=null,vistaDelPiso='perspectiva',visibilidadCampus=null;
-let soloTorreC=false;
+const cortePiso=crearCortePiso({campus,torres,pisosC,zonaElevadores,suelo,perimetro,
+  espejos:new Set(reflejosFachada.map(reflejo=>reflejo.espejo))});
+let pisoSeleccionado=null,torreSeleccionada=null,limitesPiso=null,vistaDelPiso='planta';
 const selectorPiso=document.getElementById('selector-piso');
-const opcionesC=document.createElement('optgroup');
-opcionesC.label='Torre C';
-for(const n of pisosC.niveles.keys())opcionesC.append(new Option(n===11?'Azotea · Torre C':`Piso ${n} · Torre C`,n+'-c'));
-selectorPiso.append(opcionesC);
+const descripcionPiso=document.getElementById('piso-descripcion');
+const ayudaPiso=descripcionPiso.textContent;
+const controlesDeCapas=['toggle-muros','toggle-exteriores','toggle-etiquetas','mostrar-cubiertas-c',
+  'jardines-ab-originales','mostrar-toldo','mostrar-auto'];
+function actualizarEnlacePiso(valor){
+  if(location.protocol==='file:')return;
+  const url=new URL(location.href);
+  if(valor)url.searchParams.set('vista','piso-'+valor);
+  else url.searchParams.delete('vista');
+  history.replaceState(history.state,'',url);
+}
 function cerrarPiso(){
   if(pisoSeleccionado===null)return;
-  pisosSuperiores.ocultar();pisoSeleccionado=null;
-  soloTorreC=false;
-  pisosC.mostrar();
-  for(const [objeto,visible] of visibilidadCampus)objeto.visible=visible;
-  visibilidadCampus=null;entorno.position.y=-.38;
-  for(const [numero,nivel] of zonaElevadores.niveles)nivel.grupo.visible=numero<=11||numero===elevadores.piso;
-  selectorPiso.value='';document.getElementById('controles-piso').hidden=true;
-  document.getElementById('piso-descripcion').textContent='Distribuciones adaptadas de tus croquis.';
+  cortePiso.restaurar();
+  renderer.localClippingEnabled=false;
+  pisoSeleccionado=torreSeleccionada=limitesPiso=null;
+  entorno.geometry=terrenoDelCampus;
+  entorno.position.y=-.38;
+  selectorPiso.value='';
+  document.getElementById('controles-piso').hidden=true;
+  descripcionPiso.textContent=ayudaPiso;
   visor.classList.remove('viendo-piso');
-  for(const id of ['toggle-muros','toggle-exteriores','toggle-etiquetas'])document.getElementById(id).disabled=false;
+  for(const id of controlesDeCapas)document.getElementById(id).disabled=false;
   etiquetas.domElement.style.display=document.getElementById('toggle-etiquetas').checked?'':'none';
   document.querySelector('.scene-subtitle').textContent='Torres Tecnológicas';
-  for(const id of ['completo','base','estructura'])document.getElementById(`btn-modelo-${id}`).setAttribute('aria-pressed',String(id===modoModelo));
+  document.querySelectorAll('[data-focus]').forEach(b=>b.classList.remove('active'));
+  actualizarEnlacePiso('');
   iluminar(document.getElementById('btn-luz-tarde').getAttribute('aria-pressed')==='true');
 }
 function encuadrarPiso(vista='perspectiva'){
   if(pisoSeleccionado===null)return;
   vistaDelPiso=vista;
-  const y=soloTorreC?pisosC.niveles.get(pisoSeleccionado).position.y:CONFIG.baseY+.085+(pisoSeleccionado-1)*CONFIG.altoPiso;
-  const centroX=soloTorreC?CONFIG.torres.C.x:pisoSeleccionado===11?12:0;
-  camara.fov=42;camara.updateProjectionMatrix();controles.minDistance=6;controles.maxDistance=240;
-  // Desde -Z, Torre A queda a la izquierda, como en los croquis recibidos.
-  const distancia=soloTorreC?88:Math.max(128,94/Math.max(.65,camara.aspect));
-  if(vista==='planta')encuadrarCampus(centroX,y+distancia,-2.1,centroX,y,-2);
-  else encuadrarCampus(centroX+18,y+distancia*.82,-distancia*.63,centroX,y,-2);
+  camara.fov=42;
+  camara.updateProjectionMatrix();
+  controles.minDistance=2;
+  controles.maxDistance=260;
+  encuadrarCorte(camara,controles,limitesPiso,vista);
   document.getElementById('btn-piso-planta').setAttribute('aria-pressed',String(vista==='planta'));
   document.getElementById('btn-piso-perspectiva').setAttribute('aria-pressed',String(vista==='perspectiva'));
 }
-function seleccionarPiso(numero,soloC=false){
-  if(!soloC&&numero===4){location.search='?vista=cuarto-piso-b';return;}
-  if(!(soloC?pisosC.niveles.has(numero):[5,6,7,8,9,10,11].includes(numero))){cerrarPiso();vistaGeneral();return;}
-  soloTorreC=soloC;
-  recorrido.salir();interiorElevadores=false;
-  if(pisoSeleccionado===null){
-    visibilidadCampus=new Map(campus.children.filter(o=>o!==pisosSuperiores.grupo).map(o=>[o,o.visible]));
-  }
-  for(const objeto of visibilidadCampus.keys())objeto.visible=false;
-  // Los patios son vacíos verticales: desde el corte se ve la planta baja real.
-  suelo.visible=extras.visible=perimetro.visible=!soloC;
-  for(const torre of Object.values(torres))torre.visible=!soloC;
-  for(const [numero,nivel] of zonaElevadores.niveles) nivel.grupo.visible=numero===1;
+function seleccionarPiso(torre,numero){
+  recorrido.salir();
+  interiorElevadores=false;
+  if(pisoSeleccionado===null)vistaDelPiso='planta';
+  torreSeleccionada=torre;
   pisoSeleccionado=numero;
-  if(soloC)pisosSuperiores.ocultar();else pisosSuperiores.mostrar(numero);
-  pisosC.mostrar(numero);
+  renderer.localClippingEnabled=true;
+  limitesPiso=cortePiso.aislar(torre,numero);
+  entorno.geometry=terrenoDelCorte;
+  entorno.position.y=limitesPiso.min.y-.12;
+  selectorPiso.value=numero+'-'+torre.toLowerCase();
+  actualizarEnlacePiso(selectorPiso.value);
+  const nombre=`Piso ${numero} · Torre ${torre}`;
+  const detalle=numero===1?CONFIG.torres[torre].descripcion:torre==='C'&&numero===11
+    ?'Azotea técnica con equipos, escalera y recintos de apoyo.':`Distribución del piso ${numero} de la Torre ${torre}, sin techo.`;
+  descripcionPiso.textContent=detalle;
+  document.querySelector('.scene-subtitle').textContent=nombre;
+  document.getElementById('controles-piso').hidden=false;
+  for(const id of controlesDeCapas)document.getElementById(id).disabled=true;
+  for(const id of ['completo','base'])document.getElementById(`btn-modelo-${id}`).setAttribute('aria-pressed','false');
+  document.querySelectorAll('[data-focus]').forEach(b=>b.classList.toggle('active',b.dataset.focus===torre));
+  etiquetas.domElement.style.display='none';
+  visor.classList.add('viendo-piso');
+  visor.classList.remove('ingreso-enfocado');
   iluminar(document.getElementById('btn-luz-tarde').getAttribute('aria-pressed')==='true');
-  entorno.position.y=-.38;
-  selectorPiso.value=soloC?numero+'-c':String(numero);document.getElementById('controles-piso').hidden=false;
-  const descripcion=numero===11?'Torre A: equipos técnicos. Torre B: tres aulas, núcleo central y baños. El espacio entre bloques queda abierto.':'Aulas, pasillos y baños en las tres torres. Los cuatro patios son vacíos hacia la planta baja: el césped está únicamente en el primer piso.';
-  const detalle=soloC?(numero===11?'Azotea técnica de la Torre C':`Distribución del piso ${numero} de la Torre C`):descripcion;
-  document.getElementById('piso-descripcion').textContent=detalle;
-  document.querySelector('.scene-subtitle').textContent=`Piso ${numero} · Corte interior`;
-  for(const id of ['toggle-muros','toggle-exteriores','toggle-etiquetas'])document.getElementById(id).disabled=true;
-  etiquetas.domElement.style.display='none';visor.classList.add('viendo-piso');visor.classList.remove('ingreso-enfocado');
-  for(const id of ['completo','base','estructura'])document.getElementById(`btn-modelo-${id}`).setAttribute('aria-pressed','false');
-  if(soloC)document.querySelector('.scene-subtitle').textContent=detalle;
-  encuadrarPiso();mostrarInfo(`Piso ${numero} · Interiores`,detalle,soloC?'TORRE C':'SENATI','SEGÚN TUS CROQUIS');
+  mostrarInfo(nombre,detalle,`TORRE ${torre}`,'VISTA POR PISO');
+  encuadrarPiso(vistaDelPiso);
+  invalidarEscena();
 }
 selectorPiso.addEventListener('change',()=>{
-  if(selectorPiso.value.endsWith('-c')){seleccionarPiso(parseInt(selectorPiso.value,10),true);return;}
-  if(selectorPiso.value==='5-b')location.search='?vista=quinto-piso-b';
-  else if(selectorPiso.value==='6-b')location.search='?vista=sexto-piso-b';
-  else if(selectorPiso.value==='7-b')location.search='?vista=septimo-piso-b';
-  else if(selectorPiso.value==='8-b')location.search='?vista=octavo-piso-b';
-  else if(selectorPiso.value==='9-b')location.search='?vista=noveno-piso-b';
-  else if(selectorPiso.value==='10-b')location.search='?vista=decimo-piso-b';
-  else if(selectorPiso.value==='11-b')location.search='?vista=undecimo-piso-b';
-  else if(selectorPiso.value==='12-b')location.search='?vista=duodecimo-piso-b';
-  else seleccionarPiso(Number(selectorPiso.value));
+  if(!selectorPiso.value){cambiarModelo('completo');return;}
+  const [numero,torre]=selectorPiso.value.split('-');
+  seleccionarPiso(torre.toUpperCase(),Number(numero));
+  if(window.matchMedia('(max-width: 760px)').matches)visor.scrollIntoView({block:'start'});
 });
 document.getElementById('btn-piso-planta').addEventListener('click',()=>encuadrarPiso('planta'));
 document.getElementById('btn-piso-perspectiva').addEventListener('click',()=>encuadrarPiso());
@@ -266,10 +269,8 @@ function enfocarTorre(id){
   recorrido.salir();
   const t=CONFIG.torres[id];
   if(pisoSeleccionado!==null){
-    if(id==='C'){seleccionarPiso(pisoSeleccionado,true);return;}
-    const y=soloTorreC?pisosC.niveles.get(pisoSeleccionado).position.y:CONFIG.baseY+.085+(pisoSeleccionado-1)*CONFIG.altoPiso;
-    encuadrarCampus(t.x+15,y+57,-53,t.x,y,0);
-    mostrarInfo(`Torre ${id} · Piso ${pisoSeleccionado}`,'Vista de los ambientes adaptados del croquis. Arrastra para girar y usa la rueda para acercarte.',`TORRE ${id}`,'INTERIORES');return;
+    seleccionarPiso(id,pisoSeleccionado);
+    return;
   }
   if(id==='C'&&modoModelo==='completo')camara.position.set(t.x-15,68,t.z-106);
   else camara.position.set(t.x+64,66,t.z+88);
@@ -292,17 +293,17 @@ function cambiarModelo(modo,encuadrar=true){
   cerrarPiso();
   modoModelo=modo;arquitectura.setModo(modo);
   if(modo==='completo')pisosC.mostrar();else pisosC.ocultar();
-  for(const [valor,id] of [['completo','btn-modelo-completo'],['base','btn-modelo-base'],['estructura','btn-modelo-estructura']]){
+  for(const [valor,id] of [['completo','btn-modelo-completo'],['base','btn-modelo-base']]){
     document.getElementById(id).setAttribute('aria-pressed',String(modo===valor));
   }
   if(encuadrar){
     vistaGeneral();
     if(modo==='base'){encuadrarCampus(110,112,120,10,0,0);}
-    const textos={completo:['El conjunto completo','Tres cuerpos sobre la base original: fachadas moduladas, losas, pórticos y puentes. La volumetría superior es una propuesta conceptual.'],base:['La base original','Primer piso, jardines, accesos y seis ascensores del modelo original. Selecciona un ambiente o entra a recorrer.'],estructura:['La estructura del conjunto','Losas, apoyos y conexiones visibles sin los cerramientos. Es un estudio de organización espacial, no un cálculo estructural.']};
+    const textos={completo:['El conjunto completo','Tres cuerpos sobre la base original: fachadas moduladas, losas, pórticos y puentes. La volumetría superior es una propuesta conceptual.'],base:['La base original','Primer piso, jardines, accesos y seis ascensores del modelo original. Selecciona un ambiente o entra a recorrer.']};
     mostrarInfo(...textos[modo],'SENATI','ESTUDIO ARQUITECTÓNICO');
-  }else if(modo==='base')mostrarInfo('Planta baja · Recorrido','Accesos, jardines, ambientes y seis ascensores de la base original. Los interiores de los pisos 5–11 se revisan con el selector de pisos.','SENATI','PLANTA BAJA');
+  }else if(modo==='base')mostrarInfo('Planta baja · Recorrido','Accesos, jardines, ambientes y seis ascensores de la base original. En «Pisos por torre» puedes explorar los pisos del 1 al 11.','SENATI','PLANTA BAJA');
 }
-for(const modo of ['completo','base','estructura'])document.getElementById(`btn-modelo-${modo}`).addEventListener('click',()=>cambiarModelo(modo));
+for(const modo of ['completo','base'])document.getElementById(`btn-modelo-${modo}`).addEventListener('click',()=>cambiarModelo(modo));
 function vistaJardines(){
   jardinesAB.checked=false;jardines.usarJardinesOriginalesAB(false);
   recorrido.salir();cambiarModelo('base',false);
@@ -324,8 +325,8 @@ document.getElementById('btn-detalle-jardin').addEventListener('click',()=>{
   controles.update();
 });
 // Los detalles y recorridos se revisan sin la envolvente superior.
-const vistasBase=new Set(['btn-caminar-pasadizo','btn-planta','btn-ver-elevadores','btn-interior-elevadores','btn-lateral-c','btn-comedor-c','btn-subterraneo-c','btn-cerco-c','btn-recorrer-c','btn-ver-patio','btn-ver-fachadas','btn-ver-ingreso','btn-ver-ingreso-exterior','btn-ir-elevadores','btn-recorrido','btn-recorrido-panel','btn-recorrer-jardines']);
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&vistasBase.has(b.id)&&!(b.id==='btn-planta'&&pisoSeleccionado!==null))cambiarModelo('base',false);},true);
+const vistasBase=new Set(['btn-caminar-pasadizo','btn-ver-elevadores','btn-interior-elevadores','btn-lateral-c','btn-comedor-c','btn-subterraneo-c','btn-cerco-c','btn-recorrer-c','btn-ver-patio','btn-ver-fachadas','btn-ver-ingreso','btn-ver-ingreso-exterior','btn-ir-elevadores','btn-recorrido','btn-recorrido-panel','btn-recorrer-jardines']);
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&vistasBase.has(b.id))cambiarModelo('base',false);},true);
 const vistasC={
   lateralCaseta:{nombre:'Ambientes junto a la caseta',detalle:'Vigilancia y los cuartos de apoyo se prolongan hasta el muro del predio. Oculta las cubiertas para ver cómo se distribuyen el archivo y el mobiliario de trabajo.',ojo:[-14.5,18,-22.5],mira:[-28,2.4,-32.8],fov:53},
   lateralComedor:{nombre:'Ampliación de la cafetería',detalle:'El comedor llega hasta el muro perimetral. Oculta las cubiertas para ver las mesas, la barra y la estación de bandejas en su nuevo fondo.',ojo:[-16.2,16.7,23.6],mira:[-28,2.4,33.75],fov:55},
@@ -397,7 +398,7 @@ document.getElementById('btn-luz-tarde').addEventListener('click',()=>iluminar(t
 document.getElementById('btn-captura').addEventListener('click',()=>{
   sol.shadow.needsUpdate=true;
   renderer.render(escena,camara);
-  renderer.domElement.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`SENATI-${pisoSeleccionado!==null?'piso-'+pisoSeleccionado:modoModelo}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
+  renderer.domElement.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`SENATI-${pisoSeleccionado!==null?'torre-'+torreSeleccionada+'-piso-'+pisoSeleccionado:modoModelo}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
 });
 // En las vistas de detalle solo se muestra el nombre del edificio enfocado.
 let ladoIngreso=1;
@@ -511,7 +512,8 @@ renderer.domElement.addEventListener('pointerup',e=>{
   // El primer objeto visible impide activar puertas a través de las paredes.
   const visibles=[];
   escena.traverseVisible(o=>{if(o.isMesh)visibles.push(o);});
-  const primerImpacto=raycaster.intersectObjects(visibles,false)[0];
+  const impactosVisibles=raycaster.intersectObjects(visibles,false);
+  const primerImpacto=pisoSeleccionado===null?impactosVisibles[0]:impactosVisibles.find(hit=>cortePiso.contiene(hit.point));
   const grifo=primerImpacto?.object.parent;
   if(grifo?.name==='Grifo del lavadero'){
     const agua=grifo.getObjectByName('Agua del grifo');
@@ -519,6 +521,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
     return;
   }
   if(pisoSeleccionado!==null){
+    if(primerImpacto&&puertasFachada.alternar(primerImpacto.object))return;
     for(let objeto=primerImpacto?.object;objeto;objeto=objeto.parent){
       if(objeto.userData.info){const info=objeto.userData.info;mostrarInfo(info.nombre,info.descripcion,info.torre?`TORRE ${info.torre}`:'SENATI',`PISO ${pisoSeleccionado}`);break;}
     }
@@ -540,7 +543,8 @@ renderer.domElement.addEventListener('pointerup',e=>{
 function redimensionar(){
   const w=Math.max(1,visor.clientWidth),h=Math.max(1,visor.clientHeight);
   camara.aspect=w/h;camara.updateProjectionMatrix();
-  if(visor.classList.contains('ingreso-enfocado'))encuadrarIngreso(ladoIngreso);
+  if(pisoSeleccionado!==null)encuadrarPiso(vistaDelPiso);
+  else if(visor.classList.contains('ingreso-enfocado'))encuadrarIngreso(ladoIngreso);
   renderer.setSize(w,h);etiquetas.setSize(w,h);
   invalidarEscena();
 }
@@ -565,7 +569,7 @@ function animar(ahora=performance.now()){
   if(bebederos.actualizar(dt))contenidoCambio=true;
   if(recorrido.activo)recorrido.actualizar(dt,transcurrido);
   else controles.update();
-  const verTechos=camara.position.y<CONFIG.baseY+4.06;
+  const verTechos=pisoSeleccionado===null&&camara.position.y<CONFIG.baseY+4.06;
   contenidoCambio=contenidoCambio||escenaPendiente||recorrido.activo||recorridoAnterior||verTechos!==techosVisibles;
   recorridoAnterior=recorrido.activo;
   if(!contenidoCambio&&!camaraPendiente)return;
@@ -574,7 +578,8 @@ function animar(ahora=performance.now()){
     for(const nivel of zonaElevadores.niveles.values())nivel.cubierta.visible=recorrido.activo||interiorElevadores;
     for(const t of techosC)t.visible=verTechos;
     techosVisibles=verTechos;
-    reflejosC.actualizar();
+    if(pisoSeleccionado!==null)reflejosC.espejo.visible=false;
+    else reflejosC.actualizar();
     escena.updateMatrixWorld();
     sol.shadow.needsUpdate=true;
   }
@@ -589,21 +594,13 @@ function animar(ahora=performance.now()){
   }
 }
 const vistaInicial=new URLSearchParams(location.search).get('vista');
-const vistasTorreB={'tercer-piso-b':[3,'Tercer piso'],'cuarto-piso-b':[4,'Cuarto piso'],'quinto-piso-b':[5,'Quinto piso'],'sexto-piso-b':[6,'Sexto piso'],'septimo-piso-b':[7,'Séptimo piso'],'octavo-piso-b':[8,'Octavo piso'],'noveno-piso-b':[9,'Noveno piso'],'decimo-piso-b':[10,'Décimo piso'],'undecimo-piso-b':[11,'Undécimo piso']};
-vistasTorreB['duodecimo-piso-b']=[12,'Duodécimo piso'];
-if(Object.hasOwn(vistasTorreB,vistaInicial)){
-  const [numero,nombre]=vistasTorreB[vistaInicial];
-  cambiarModelo('base',false);
-  pisosC.mostrar();
-  if(numero>=4)selectorPiso.value=numero===4?'4':numero+'-b';
-  const planta=torres.B.getObjectByName(`Piso ${numero} - Torre B`);
-  new THREE.Box3().setFromObject(planta,true).getCenter(controles.target);
-  camara.position.copy(controles.target).add(new THREE.Vector3(-32,47,12));
-  controles.minDistance=.5;
-  controles.update();
-  document.querySelector('.scene-subtitle').textContent=nombre+' · Torre B';
-  const descripcion=numero===12?'Losa plana sobre el piso 11.':numero===11?'El vestíbulo de los seis elevadores conecta con el pasillo del piso 11.':'El vestíbulo de los seis elevadores conecta con el pasillo y el puente hacia la Torre A.';
-  mostrarInfo(nombre+' de la Torre B',descripcion,'TORRE B',nombre.toUpperCase());
+const enlacePiso=/^piso-([1-9]|10|11)-([abc])$/.exec(vistaInicial);
+const enlacesB=['primer','segundo','tercer','cuarto','quinto','sexto','septimo','octavo','noveno','decimo','undecimo','duodecimo'];
+const pisoAnteriorB=enlacesB.findIndex(nombre=>vistaInicial===nombre+'-piso-b')+1;
+if(enlacePiso){
+  seleccionarPiso(enlacePiso[2].toUpperCase(),Number(enlacePiso[1]));
+}else if(pisoAnteriorB){
+  seleccionarPiso('B',Math.min(pisoAnteriorB,PISOS_ELEVADOR));
 }else if(vistaInicial==='puerta-cuarto-b2'||vistaInicial==='puerta-azul-b2'){
   cambiarModelo('base',false);
   const lateral=vistaInicial==='puerta-azul-b2';

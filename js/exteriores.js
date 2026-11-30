@@ -981,12 +981,16 @@ function crearPerimetro(grupo){
 
 // Paredes frontales delgadas unidas al cerco y a los extremos de cada torre.
 // Los extremos posteriores quedan abiertos.
-function unirTorresAlMuro(grupo){
+function unirTorresAlMuro(perimetro){
   const borde=CONFIG.fondoCampus/2;
   // Acabado independiente para los bloques frontales; el cerco conserva su color.
   const materialFrontal=new THREE.MeshStandardMaterial({color:'#40444c',roughness:.9});
   for(const torre of Object.values(CONFIG.torres)){
     if(torre.id==='C')continue; // C: el nuevo edificio cierra su frente.
+    const grupo=new THREE.Group();
+    grupo.name='Frente de la Torre '+torre.id;
+    grupo.userData.torre=torre.id;
+    perimetro.add(grupo);
     for(const lado of [-1,1]){
       // Retira la cubierta y ambos soportes del bloque marcado detrás del Tópico.
       if(lado===-1)continue;
@@ -1128,18 +1132,18 @@ export function crearExteriores(escena){
   const limiteFrontal=CONFIG.fondoCampus/2;
   pisoMacizo('Pavimento hasta el muro frontal de Torre B',{
     x:torreB.x,z:(bordeFrontalB+limiteFrontal)/2,ancho:torreB.ancho,
-    fondo:limiteFrontal-bordeFrontalB,color:pavimento});
+    fondo:limiteFrontal-bordeFrontalB,color:pavimento}).userData.torre='B';
   const bordePosteriorB=torreB.z-torreB.fondo/2;
   const limitePosterior=-CONFIG.fondoCampus/2;
   const torreC=CONFIG.torres.C;
   for(const [lado,nombre] of [[-1,'Pavimento del lateral de la caseta C'],[1,'Pavimento del costado de la cafetería C']]){
     const extremo=torreC.z+lado*torreC.fondo/2,cerco=lado*CONFIG.fondoCampus/2;
     pisoMacizo(nombre,{x:torreC.x,z:(extremo+cerco)/2,ancho:torreC.ancho,
-      fondo:Math.abs(cerco-extremo),color:pavimento});
+      fondo:Math.abs(cerco-extremo),color:pavimento}).userData.torre='C';
   }
   pisoMacizo('Paso nivelado de piedra junto al aula de Torre B',{
     x:torreB.x,z:(limitePosterior+bordePosteriorB)/2,ancho:torreB.ancho,
-    fondo:bordePosteriorB-limitePosterior,color:pavimento},nivelExplanada);
+    fondo:bordePosteriorB-limitePosterior,color:pavimento},nivelExplanada).userData.torre='B';
   for(const [izquierda,derecha] of [['C','B'],['B','A']]){
     const a=CONFIG.torres[izquierda],b=CONFIG.torres[derecha];
     const inicio=a.x+a.ancho/2,fin=b.x-b.ancho/2;

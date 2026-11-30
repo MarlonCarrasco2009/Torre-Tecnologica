@@ -289,7 +289,9 @@ export function crearPisosSuperiores(escena) {
     // Pasos transversales de frente y fondo; la conexión central se omite en el
     // vacío A–B del 11, exactamente como en la referencia de equipos.
     const limiteIzq=es11?-anchoBase/2:-20.05,limiteDer=36.1;
+    categoriaContexto=null;
     superficie((limiteIzq+limiteDer)/2,frente,limiteDer-limiteIzq,4.2);
+    categoriaContexto='corredor';
     if(!es11) {
       // Travesaños solo entre corredores: no se superponen a los suelos de aulas.
       superficie(15.75,3,9.5,4.1);superficie(-15.525,3,9.05,4.1);
@@ -334,8 +336,8 @@ export function crearPisosSuperiores(escena) {
     aula('B',2,0,12.75,anchoBase,12.1,1,3,5);
     aula('B',3,0,-20.0,anchoBase,21.0,1,5,5);
     nucleo();banos();
-    // Baranda delantera interrumpida por el acceso a los dos anexos sanitarios.
-    categoriaContexto='corredor';
+    // La baranda frontal pertenece únicamente al plano interior.
+    categoriaContexto=null;
     for(const [inicio,fin] of [[limiteIzq,-7.15],[-1.0,1.0],[7.15,limiteDer]])
       if(fin>inicio)baranda((inicio+fin)/2,frente-2.1,fin-inicio,.14,'x');
     categoriaContexto=null;
@@ -430,7 +432,7 @@ export function crearPisosSuperiores(escena) {
             }
           } else if(!huellas.some(h=>posicion.x>h.xmin&&posicion.x<h.xmax&&posicion.z>h.zmin&&posicion.z<h.zmax))
             agregar(geometry,material,matrix);
-        } else if(categoria==='bano'||categoria==='equiposA11')agregar(geometry,material,matrix);
+        } else if(categoria==='equiposA11')agregar(geometry,material,matrix);
       }
       for(const objeto of origen.children) {
         if(objeto.isInstancedMesh) {
