@@ -1,0 +1,15 @@
+{
+  "name": "senati-campus-3d",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.cjs",
+    "test:acceso": "node --test tests/database.test.mjs tests/acceso.test.mjs",
+    "test:campus": "node tests/frente-video.test.mjs",
+    "test:interfaz": "node tests/catalogo.test.mjs",
+    "test": "node --test --test-concurrency=1 \"tests/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

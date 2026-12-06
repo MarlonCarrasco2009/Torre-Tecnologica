@@ -5,41 +5,59 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101b2d" />
   <title>SENATI 3D | Estudio arquitectónico</title>
-  <link rel="stylesheet" href="./css/estilos.css?v=estudio-05" />
+  <link rel="stylesheet" href="./css/estilos.css?v=campus-integrado" />
+  <link rel="stylesheet" href="./css/acceso.css?v=acceso-1" />
+  <link rel="stylesheet" href="./css/estudio-ui.css?v=estudio-2026" />
   <!-- La misma versión se usa para Three.js y sus complementos. -->
+  <link rel="stylesheet" href="./css/chat-sala.css" />
   <script type="importmap">
     {
       "imports": {
         "./js/pisos-superiores.js": "./js/pisos-superiores.js?v=fachada-sin-salientes",
-        "./js/azotea-c.js": "./js/azotea-c.js?v=altura-testero-a",
+        "./js/azotea-c.js": "./js/azotea-c.js?v=grupo-escalonado-c",
         "./js/fachada-exterior-c.js": "./js/fachada-exterior-c.js?v=altura-testero-a",
-        "./js/ajuste-estudio.js": "./js/ajuste-estudio.js?v=testeros-base-c",
-        "./js/arquitectura.js": "./js/arquitectura.js?v=puente-superior-c11",
-        "./js/puentes-b-c.js": "./js/puentes-b-c.js?v=altura-testero-a",
-        "./js/pisos-torre-c.js": "./js/pisos-torre-c.js?v=azotea-c11",
+        "./js/ajuste-estudio.js": "./js/ajuste-estudio.js?v=solo-frente-invertido-c",
+        "./js/arquitectura.js": "./js/arquitectura.js?v=sin-porticos-ab",
+        "./js/puentes-b-c.js": "./js/puentes-b-c.js?v=pretiles-a-ras-bc",
+        "./js/pisos-torre-c.js": "./js/pisos-torre-c.js?v=pisos-espejo-c",
         "./js/config.js": "./js/config.js?v=viga-remate-a",
-        "./js/floors/piso1.js": "./js/floors/piso1.js?v=techo-posterior-a",
+        "./js/floors/piso1.js": "./js/floors/piso1.js?v=banos-mujeres-b2-b11",
+        "./js/lavadero.js": "./js/lavadero.js?v=lavadero-completo-b5",
         "./js/floors/registro.js": "./js/floors/registro.js?v=senati-relieve",
         "./js/exteriores.js": "./js/exteriores.js?v=pisos-por-torre",
-        "./js/elevadores.js": "./js/elevadores.js?v=pretil-enrasado-b11",
+        "./js/elevadores.js": "./js/elevadores.js?v=sin-letreros-laterales",
+        "./js/calidad-grafica.js": "./js/calidad-grafica.js?v=graficos-2",
+        "./js/lotes-estaticos.js": "./js/lotes-estaticos.js?v=graficos-2",
+        "./js/recorrido.js": "./js/recorrido.js?v=graficos-2",
+        "./js/personaje.js": "./js/personaje.js?v=graficos-2",
+        "./js/acabados-aulas-c.js": "./js/acabados-aulas-c.js?v=graficos-2",
+        "./js/navegacion.js": "./js/navegacion.js?v=graficos-2",
+        "./js/reflejos-torre-c.js": "./js/reflejos-torre-c.js?v=graficos-2",
+        "./vendor/ReflectorLocal.js": "./vendor/ReflectorLocal.js?v=graficos-2",
+        "./js/corte-piso.js": "./js/corte-piso.js?v=cabinas-acero-ceramica",
+        "./js/nucleo-c.js": "./js/nucleo-c.js?v=pretiles-a-ras-bc",
+        "./js/aulas-c4.js": "./js/aulas-c4.js?v=columna-c503-c603",
+        "./js/entrante-c2.js": "./js/entrante-c2.js?v=frentes-iguales-c301-c302",
         "three": "./vendor/three.module.js",
         "three/addons/controls/OrbitControls.js": "./vendor/OrbitControls.js", "three/addons/renderers/CSS2DRenderer.js": "./vendor/CSS2DRenderer.js"
       }
     }
   </script>
 </head>
-<body>
-  <div class="app">
+<body class="acceso-activo">
+  <div id="acceso"><p style="padding:40px;color:#bce9ed">Preparando el acceso a SENATI…</p></div>
+  <noscript>Activa JavaScript para iniciar el simulador.</noscript>
+  <div class="app" hidden inert>
     <header class="topbar">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">S</div>
         <div>
           <p class="eyebrow">Arquitectura / Campus digital</p>
-          <h1>SENATI <span>Estudio arquitectónico</span></h1>
+          <h1>SENATI <span>Campus inmersivo</span></h1>
         </div>
       </div>
       <div class="topbar-right">
-        <span class="status"><span class="status-dot"></span> Estudio 07</span>
+        <span class="status"><span class="status-dot"></span> CAMPUS 2026</span>
         <span class="level-tag">Torres A · B · C</span>
       </div>
     </header>
@@ -47,9 +65,9 @@
     <div class="layout">
       <aside class="sidebar" aria-label="Controles de la maqueta">
         <div class="section-head">
-          <p class="eyebrow">01 / Explorar el conjunto</p>
+          <p class="eyebrow">EXPLORADOR / CAMPUS 3D</p>
           <h2>Torres Tecnológicas</h2>
-          <p>Una mirada al conjunto, su estructura y los espacios que lo conectan.</p>
+          <p>Encuentra tu ambiente. Descubre cada espacio desde dentro.</p>
         </div>
 
         <section class="sidebar-section floor-section" aria-labelledby="titulo-interiores">
@@ -96,6 +114,10 @@
               <option value="10-c">Piso 10 · Torre C</option>
               <option value="11-c">Piso 11 · Torre C</option>
             </optgroup>
+            <optgroup label="Sótanos del campus">
+              <option value="1-s">Sótano −1 · Estacionamiento</option>
+              <option value="2-s">Sótano −2 · Estacionamiento</option>
+            </optgroup>
           </select>
           <div id="controles-piso" class="floor-view-controls" role="group" aria-label="Vista del piso seleccionado" hidden>
             <button type="button" id="btn-piso-planta" aria-pressed="false">Vista de planta</button>
@@ -104,14 +126,25 @@
           <p id="piso-descripcion" class="floor-description" role="status">Elige un piso para ver su distribución sin techo.</p>
         </section>
 
+        <section class="sidebar-section" aria-labelledby="titulo-sotanos">
+          <h3 id="titulo-sotanos">Escalera y sótanos</h3>
+          <button type="button" data-vista-sotano="entrada" class="secondary-btn">Entrada junto a la zona segura</button>
+          <button type="button" data-vista-sotano="-1" class="secondary-btn">Interior del sótano −1</button>
+          <button type="button" data-vista-sotano="-2" class="secondary-btn">Interior del sótano −2</button>
+          <button type="button" id="btn-recorrer-sotanos" class="secondary-btn">Caminar hacia los sótanos</button>
+        </section>
         <section class="sidebar-section" aria-labelledby="titulo-torre-c">
           <h3 id="titulo-torre-c">Torre C · Primer piso</h3>
+          <button type="button" data-vista-c="unionBC" class="secondary-btn">Unión B–C · Pasadizo del video</button>
+          <button type="button" data-vista-c="unionBCInicio" class="secondary-btn">Pasadizo · Cafetería y celosía</button>
+          <button type="button" data-vista-c="unionBCBanos" class="secondary-btn">Pasadizo · Acceso a los tres baños</button>
+          <button type="button" data-vista-c="unionBCFondo" class="secondary-btn">Pasadizo · Extremo de Comunicaciones</button>
+          <button type="button" data-vista-c="unionBCJardin" class="secondary-btn">Jardín rectangular de Comunicaciones</button>
           <button type="button" data-vista-c="ambientesC" class="secondary-btn">Cafetería, cocina y servicios</button>
           <button type="button" data-vista-c="patioC" class="secondary-btn">Jardines frente a Torre C</button>
           <button type="button" data-vista-c="fachada" class="secondary-btn">Entrada de la cafetería</button>
           <button type="button" data-vista-c="cafeteria" class="secondary-btn">Dentro de la cafetería</button>
-          <button type="button" data-vista-c="barraCafe" class="secondary-btn">Rincón del café</button>
-          <button type="button" data-vista-c="cocina" class="secondary-btn">Entrada de la cocina</button>
+          <button type="button" data-vista-c="cocina" class="secondary-btn">Servicio junto a la terraza</button>
           <button type="button" data-vista-c="cocinaInterior" class="secondary-btn">Cocina de producción</button>
           <button type="button" data-vista-c="pasadizo" class="secondary-btn">Pasadizo de Ambiente C</button>
           <button type="button" id="btn-caminar-pasadizo" class="secondary-btn">Caminar por el pasadizo</button>
@@ -119,9 +152,10 @@
           <button type="button" data-vista-c="banoInterior" class="secondary-btn">Baño de mujeres</button>
           <button type="button" data-vista-c="banoHombres" class="secondary-btn">Baño de hombres</button>
           <button type="button" data-vista-c="banoAccesible" class="secondary-btn">Baño accesible</button>
+          <button type="button" data-vista-c="escaleraC" class="secondary-btn">Escalera de Torre C</button>
           <button type="button" data-vista-c="posterior" class="secondary-btn">Comedor posterior y parque</button>
           <button type="button" data-vista-c="lateralComedor" class="secondary-btn">Ampliación de la cafetería</button>
-          <button type="button" data-vista-c="lateralCaseta" class="secondary-btn">Ambientes junto a la caseta</button>
+          <button type="button" data-vista-c="lateralCaseta" class="secondary-btn">Sector junto a la escalera</button>
           <label><input type="checkbox" id="mostrar-cubiertas-c" checked> Mostrar cubiertas de los extremos</label>
           <button type="button" data-vista-c="parque" class="secondary-btn">Jardín frente a la cocina</button>
           <button type="button" data-vista-c="acceso" class="secondary-btn">Entrada de vehículos</button>
@@ -168,7 +202,7 @@
         <div class="sidebar-section recorrido-opcion">
           <h3>A escala humana</h3>
           <p>Camina por los accesos, jardines y vestíbulos.</p>
-          <button type="button" id="btn-recorrido-panel" class="secondary-btn" aria-pressed="false">Recorrer en tercera persona</button>
+          <button type="button" id="btn-recorrido-panel" class="secondary-btn" aria-pressed="false">Recorrer el campus</button>
           <button type="button" id="btn-ir-elevadores" class="secondary-btn">Ir a los elevadores · Pisos 1–11</button>
           <details class="detail-views">
             <summary>Vistas de detalle <span aria-hidden="true">+</span></summary>
@@ -188,10 +222,21 @@
 
         <div class="sidebar-section light-section">
           <h3>Ambiente</h3>
+          <output id="lectura-ambiente" aria-label="Hora y clima"></output>
+          <p id="autoridad-ambiente" aria-live="polite"></p>
+          <fieldset id="mandos-ambiente"><legend>Hora y clima del campus</legend>
           <div class="light-modes" role="group" aria-label="Iluminación del modelo">
             <button type="button" id="btn-luz-dia" aria-pressed="true">Día</button>
             <button type="button" id="btn-luz-tarde" aria-pressed="false">Atardecer</button>
+            <button type="button" id="btn-luz-noche" aria-pressed="false">Noche</button>
           </div>
+          <button type="button" id="btn-adelantar-ciclo" class="secondary-btn">Adelantar ciclo</button>
+          <button id="btn-luz-ciclo" type="button" class="secondary-btn">Ciclo</button>
+          <label>Hora del día <input id="hora-ambiente" type="range" min="0" max="24" step=".0166667" value="12"></label>
+          <button id="pausa-ambiente" type="button" class="secondary-btn">Pausar</button>
+          <label>Velocidad <select id="ritmo-ambiente"><option value="0.25">0,25×</option><option value="1" selected>1×</option><option value="10">10×</option><option value="60">60×</option><option value="120">120×</option></select></label>
+          <label>Clima <select id="clima-ambiente"><option value="despejado">Despejado</option><option value="nublado">Nublado</option><option value="garua">Garúa / niebla costera</option><option value="lluvia">Lluvia ligera</option></select></label></fieldset>
+          <label class="toggle-line"><span>Reducir movimiento</span><input id="reducir-ambiente" type="checkbox"></label>
         </div>
         <details class="sidebar-section layer-details">
           <summary>Capas del modelo <span aria-hidden="true">+</span></summary>
@@ -201,6 +246,18 @@
           <label class="toggle-line"><span>Nombres de espacios</span><input id="toggle-etiquetas" type="checkbox" checked /></label>
         </details>
 
+        <section class="sidebar-section" aria-labelledby="titulo-creadores">
+          <h3 id="titulo-creadores">Creadores</h3>
+          <ul class="lista-creadores">
+            <li>Marlon Rodrigo Carrasco Canchari</li>
+            <li>Jack Junior Villegas Campos</li>
+            <li>Angeline Dayana Asencio Rodrigo</li>
+            <li>Tiffany Aiko Motohashi Ayala</li>
+            <li>Jonathan Ramos Quispe</li>
+            <li>Mathias Alexandro Villa Salvador</li>
+            <li>Darwin Armando Tineo Chinchay</li>
+          </ul>
+        </section>
         <p class="sidebar-note">Modelo conceptual · medidas aproximadas.<br>Basado en el modelo compartido de SENATI.</p>
       </aside>
 
@@ -211,12 +268,25 @@
             <span class="scene-subtitle">Torres Tecnológicas</span>
           </div>
           <div class="viewer-actions">
-            <button id="btn-recorrido" title="Recorrer en tercera persona" type="button" aria-label="Activar o salir del recorrido en tercera persona" aria-pressed="false">↗ <span>Recorrer</span></button>
+            <button id="btn-recorrido" title="Recorrer el campus" type="button" aria-label="Activar o salir del recorrido" aria-pressed="false">↗ <span>Recorrer</span></button>
             <button id="btn-planta" title="Vista desde arriba" type="button">⌗ <span>Planta</span></button>
             <button id="btn-isometrica" title="Vista isométrica" type="button">◈ <span>3D</span></button>
             <button id="btn-restablecer" title="Restablecer cámara" aria-label="Restablecer cámara" type="button">↺</button>
             <button id="btn-captura" title="Descargar imagen de la vista" aria-label="Descargar imagen de la vista" type="button">↓ <span>Guardar vista</span></button>
+            <details class="ajustes-graficos">
+              <summary id="btn-graficos" title="Calidad gráfica" aria-label="Calidad gráfica" aria-controls="panel-graficos">⚙</summary>
+              <fieldset id="panel-graficos" class="panel-graficos">
+                <legend>Calidad gráfica</legend>
+                <label><input type="radio" name="calidad" value="auto"> Automático</label>
+                <label><input type="radio" name="calidad" value="boost"> Boost</label>
+                <label><input type="radio" name="calidad" value="ultra"> Ultra</label>
+                <label><input type="radio" name="calidad" value="alto" checked> Alto <small>Optimizado</small></label>
+                <label><input type="radio" name="calidad" value="medio"> Medio</label>
+                <label><input type="radio" name="calidad" value="bajo"> Bajo</label>
+              </fieldset>
+            </details>
           </div>
+          <div id="aviso-reja" role="status" hidden>Pregunta al de seguridad.</div>
           <div id="recorrido-hud" class="recorrido-hud" hidden>
             <div class="recorrido-identidad"><strong>Estudiante SENATI</strong><span id="recorrido-estado" role="status" aria-live="polite">En reposo</span><span id="recorrido-nivel" hidden></span></div>
             <div class="recorrido-mandos">
@@ -227,6 +297,14 @@
                 <button type="button" data-mover="KeyD" aria-label="Mover a la derecha" title="Derecha · D">→</button>
               </div>
               <div class="recorrido-acciones">
+                <button type="button" id="recorrido-primera-persona" aria-pressed="false" aria-keyshortcuts="V">Primera persona · V</button>
+                <button type="button" id="hablar-guardia" hidden>Hablar con el guardia</button>
+                <div id="dialogo-guardia" hidden>
+                  <span id="pregunta-guardia" role="status"></span>
+                  <label>Acceso <select id="acceso-guardia"></select></label>
+                  <button type="button" id="aceptar-guardia">Sí, abrir</button>
+                  <button type="button" id="cancelar-guardia">Ahora no</button>
+                </div>
                 <button type="button" id="recorrido-correr" aria-pressed="false" title="Alternar carrera · También puedes mantener Shift">Correr</button>
                   <button type="button" id="recorrido-saltar" aria-keyshortcuts="Space" title="Saltar · Barra espaciadora">Saltar</button>
                 <button type="button" id="recorrido-saludar" title="Saludar · E">Saludar</button>
@@ -236,7 +314,11 @@
               </div>
             </div>
           </div>
-          <button type="button" id="elevador-usar" class="elevador-usar" hidden>Entrar al elevador · F</button>
+          <div id="llamada-ascensor" class="elevador-usar" hidden>
+            <label for="sentido-ascensor">Dirección</label>
+            <select id="sentido-ascensor"><option value="sube">Subir ↑</option><option value="baja">Bajar ↓</option></select>
+            <button type="button" id="elevador-usar">Llamar ascensor · F</button>
+          </div>
           <section id="elevador-panel" class="elevador-panel" aria-label="Botonera del elevador" hidden>
             <strong id="elevador-piso">Elevador · Piso 1</strong>
             <p id="elevador-estado" role="status" aria-live="polite"></p>
@@ -271,6 +353,6 @@
       </main>
     </div>
   </div>
-  <script type="module" src="./js/main.js?v=sin-anexos-v4"></script>
+  <script type="module" src="./js/acceso/inicio.js?v=acceso-1"></script>
 </body>
 </html>

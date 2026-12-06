@@ -1,0 +1,21 @@
+﻿SENATI · Torres Tecnológicas 3D
+
+Inicio en Windows
+1. Extrae toda la carpeta Torre-Tecnologica y comprueba que tienes Node.js 24 o posterior.
+2. Ejecuta Iniciar-Simulador.cmd y deja abierta la ventana. También puedes ejecutar npm start desde esa carpeta.
+3. Abre http://127.0.0.1:5500/ en tu navegador. Si ya tienes una versión anterior en ese puerto, cierra su servidor antes de ejecutar esta copia.
+4. Pulsa Crear cuenta, elige un personaje y entra en Solitario para caminar. En Espectador puedes usar la cámara y las vistas del explorador.
+
+Modelo principal integrado
+Las torres A y B, los seis elevadores y los pisos 2 al 11 de C proceden de Torre-tecnologica M. El primer piso de C, la cafetería, el pasadizo B–C, los jardines y los dos sótanos proceden de Jardin Rectangular y Cafeteria. La escalera de C1 enlaza con el descanso y la puerta del segundo piso del modelo principal.
+
+Dónde ver los cambios
+• En Explorar, abre Torre C · Primer piso y elige Jardín rectangular de Comunicaciones para ver sus cuatro bordes y los pasos a ambos lados.
+• En Entrada de la cafetería puedes comparar la mampara y la llegada pavimentada con el fotograma de los 11 segundos.
+• En Explorar, abre Torre C · Primer piso y selecciona Pasadizo · Extremo de Comunicaciones. La vista incluye el fotograma del minuto 1:36 para compararlo con la maqueta.
+• Abre Escalera y sótanos. Caminar hacia los sótanos sitúa al personaje junto al acceso del patio. Baja hasta el descanso S1, gira y sigue hasta S2. En ambos niveles se puede salir al estacionamiento y volver al patio por la escalera.
+• En Pisos por torre puedes ver el corte de cada estacionamiento. Las partes del estacionamiento que quedan fuera de cámara tienen una distribución aproximada.
+
+Cuentas y archivos
+Las cuentas se guardan en SQLite. La primera ejecución crea .data/campus.sqlite. Conserva esa carpeta para mantener tus cuentas. El paquete incluye el servidor, el código del simulador y sus recursos locales.
+La guía de registro, sesiones, personaje y multijugador está en docs/INTEGRACION-ACCESO.txt.
