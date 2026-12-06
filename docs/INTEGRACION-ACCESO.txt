@@ -1,0 +1,184 @@
+SENATI CAMPUS 3D — ACCESO, PERSONAJES, MODOS E INTERFAZ
+Integración realizada en el proyecto existente · actualizada el 3 de diciembre de 2026
+
+1. EJECUTAR EL PROYECTO
+Abre una terminal en la carpeta Torre-Tecnologica y ejecuta:
+    npm start
+Requiere Node.js 24 o posterior. No requiere instalar paquetes externos.
+Abre http://127.0.0.1:5500/ en el navegador.
+El servidor escucha únicamente en este equipo de forma predeterminada.
+Al actualizar el código del servidor, detén su proceso anterior e inicia
+npm start de nuevo. No ejecutes simultáneamente el antiguo servidor estático.
+
+2. FLUJO DE USUARIO
+Crear cuenta: usuario, correo, contraseña y confirmación. Se validan campos,
+formato de correo, usuario y correo duplicados, y coincidencia de contraseñas.
+Selecciona Hombre o Mujer. La vista 3D gira y permite arrastrar el personaje.
+Los dos avatares llevan polo azul SENATI y pantalón oscuro, inspirados en las
+fotos compartidas. Son modelos estilizados, no reconstrucciones fotográficas.
+La elección se guarda con la cuenta. El siguiente ingreso pasa a los modos.
+Solitario: movimiento, puertas, elevadores y controles existentes.
+Multijugador: presencia, posición, orientación, marcha, saludo y puertas
+compartidas entre clientes conectados al MISMO servidor.
+Espectador: cámara libre, consulta de ambientes y vistas; sin avatar propio,
+controles de movimiento ni acciones sobre puertas o grifos.
+Cambiar modo vuelve al selector. Cerrar sesión regresa al acceso.
+
+3. ARCHIVOS YA INTEGRADOS — NO ES NECESARIO PEGAR CÓDIGO
+index.html
+  Incluye css/acceso.css y css/estudio-ui.css después de estilos.css.
+  Contiene #acceso y mantiene la aplicación original en .app, oculta/inert
+  hasta iniciar sesión. La entrada es js/acceso/inicio.js.
+js/acceso/inicio.js
+  Controla login, registro, selección de personaje, modo y barra de sesión.
+  Importa main.js una sola vez al entrar; reutiliza el campus entre sesiones.
+js/acceso/validacion.js
+  Validaciones compartidas de nombres, correo, contraseñas y modos.
+js/acceso/cuentas.js
+  Cliente de cuentas conectado al servidor SQLite. No cambia a localStorage
+  si falla la conexión. Revalida la sesión antes de entrar al simulador.
+js/acceso/vista-personaje.js
+  Vista previa 3D independiente. Libera renderer, geometrías y animación
+  cuando se cierra la selección.
+js/personaje.js
+  crearPersonaje({tipo:'hombre'|'mujer'}), con las animaciones existentes.
+js/recorrido.js
+  Selección de avatar, permiso de recorrido y estado de movimiento.
+js/main.js
+  iniciarSesion(perfil,avisar) y pausarSesion() son los puntos de conexión.
+  La escena no se reconstruye al cerrar sesión. Su animación se pausa detrás
+  del acceso y cuando el documento no está visible.
+js/acceso/multijugador.js
+  Interpolación de avatares remotos, conexión SSE, envío de estado y limpieza.
+js/puertas.js
+  Identificadores de puertas, escucha de cambios y aplicación remota.
+server.cjs
+  HTTP, registro/login, sesión, perfiles y sala compartida con Node estándar.
+server/database.cjs
+  Base SQLite, tablas usuarios/sesiones/migraciones, consultas preparadas,
+  restricciones de unicidad y migración transaccional de las cuentas previas.
+css/acceso.css
+  Diseño de acceso, transiciones y presentación de personajes y modos.
+
+4. CUENTAS Y CONTRASEÑAS
+Usuarios en .data/campus.sqlite, excluido de Git. Contraseñas con scrypt
+N=32768, r=8, p=1 y sal aleatoria individual; nunca se guardan en texto plano.
+Cookies HttpOnly y SameSite=Strict. Las sesiones caducan a las 12 horas;
+la base guarda solo el hash SHA-256 del token y conserva sesiones vigentes
+al reiniciar. Cerrar sesión revoca el token y desconecta la sala compartida.
+Usuarios y correos son únicos sin distinguir mayúsculas. El correo se
+almacena para identificar la cuenta; no se envían correos desde la aplicación.
+
+Al primer arranque se importa .data/usuarios.json en una transacción única,
+conservando identificadores, contraseñas derivadas y personajes. El archivo
+original permanece intacto como respaldo: ya no recibe cuentas nuevas.
+Antes de activar SQLite se guardó además usuarios-antes-sqlite-20261203.json.
+Si el JSON previo está dañado o presenta duplicados incompatibles, el
+servidor se detiene sin descartar cuentas ni completar una importación parcial.
+Para respaldar el estado actual, detén el servidor y copia .data/campus.sqlite.
+No borres .data ni publiques esta carpeta: contiene las cuentas del proyecto.
+
+La pantalla muestra Sin conexión y Reintentar conexión si no alcanza la API.
+No crea cuentas alternativas en el navegador. Los perfiles que se hubieran
+creado exclusivamente en un navegador antiguo no se importan automáticamente.
+No se implementan recuperación de contraseña ni verificación de correo.
+
+5. MULTIJUGADOR
+Con npm start, dos cuentas en sesiones distintas del navegador pueden entrar
+a la misma sala. Para probarlas en un equipo, usa perfiles independientes.
+La sala admite hasta 12 jugadores y 20 conexiones totales con espectadores.
+Los elevadores y grifos conservan su lógica local. El movimiento se comunica
+desde el cliente; no es un servidor autoritativo con protección antitrampas.
+Para acceso desde otros equipos haría falta alojar el mismo servidor en un
+host alcanzable. HOST, PORT, DATA_DIR y SECURE_COOKIES son configurables.
+La publicación pública no está realizada; requiere HTTPS, configuración del
+host y tratamiento de cuentas adecuado al entorno de despliegue.
+
+6. NUEVA INTERFAZ DEL VISOR
+Busca por nombre, código, torre o piso: por ejemplo C-200, cafetería o torre B.
+Sin búsqueda, la lista se filtra al piso seleccionado.
+Al pulsar un ambiente visible aparece su ficha con nombre, torre, piso, uso,
+descripción y características. Se puede consultar también como espectador.
+Ver planta enfoca el recinto; Ver interior coloca la cámara dentro del modelo.
+Escape o × cierra la ficha. Explorar oculta/muestra el panel de navegación.
+Las vistas antiguas se mantienen agrupadas en secciones desplegables.
+En pantallas estrechas, Ver interior/planta despeja la ficha para dejar ver
+el modelo. Puede abrirse de nuevo seleccionando el ambiente.
+La identificación se limita al primer objeto visible; no selecciona salones
+a través de muros. Los controles de puertas conservan prioridad en recorrido.
+
+js/interfaz/catalogo.js
+  Construye el catálogo desde userData.info de los ambientes existentes.
+  Excluye las superficies antiguas de C1 y los pisos conceptuales sustituidos.
+  En B separa las fichas siguiendo los tabiques reales del modelo. Los nombres
+  «Salón frontal/posterior» son referencias de ubicación; no códigos oficiales.
+  No deduce aforos a partir de dimensiones aproximadas. C-100 conserva las
+  146 personas indicadas por el usuario.
+js/interfaz/estudio.js
+  Buscador, ficha, contorno temporal y encuadres de cámara. Reutiliza los
+  controles existentes sin reemplazar sus eventos ni materiales.
+css/estudio-ui.css
+  Tema oscuro, acentos cian, paneles translúcidos, estados de foco y adaptación
+  al tamaño de pantalla. No modifica los materiales del edificio.
+Para añadir datos de otro ambiente, asigna al grupo o suelo existente:
+  objeto.userData.info = {nombre:'Nombre real',torre:'C',tipo:'Aula',
+    descripcion:'Características verificadas'};
+  objeto.userData.piso = 2; // solo si no pertenece a un grupo Piso N
+La ficha se incorpora al siguiente inicio de la escena. Los nombres del
+catálogo se insertan como texto, no como HTML.
+
+7. PASADIZO B–C — REFERENCIA DE VIDEO
+Torre C · Primer piso > Unión B–C · Pasadizo del video.
+Comparar con el video muestra el fotograma de aproximadamente 01:17.
+Detalle del recorrido 00:00–01:50: jardinera con quiebre junto a la celosía,
+palmera y sansevierias, tapices verdes y variegados, canto rodado, riego,
+directorio azul en la esquina del jardín, dos rejillas altas, piso gris veteado
+y drenajes entre canteros. La mampara conserva su marca amarilla original.
+Los tres botones de Pasadizo permiten ir a cafetería/celosía, baños y
+Comunicaciones; Comparar con el video abre su fotograma de referencia.
+Se conservan la puerta gris, el andén libre, el retranqueo de C, los paneles
+modulares y las plantas existentes. No se añaden los objetos tachados en rojo.
+Archivos: js/acabados-pasadizo-bc.js, js/detalles-pasadizo-bc.js, js/parterres-torre-c.js,
+js/esquina-jardin-bc.js, js/interiores-c.js y js/puentes-b-c.js.
+Las proporciones continúan siendo aproximadas: el video no aporta un
+levantamiento con medidas para certificar una reproducción dimensional exacta.
+
+8. COMPROBACIONES
+    npm run test:acceso
+    npm run test:interfaz
+La segunda orden incluye las pruebas de circulación del campus: alineación
+B–C, puertas, 20 ambientes de C1, nicho vacío, escalera, cortes y restauración.
+Incluye 15 puertas interiores, subida y bajada C1/C2, los diez enlaces hasta
+la azotea y paseos longitudinales con holgura alrededor de la mampara abierta.
+    node tests/planta-c1-plano.test.mjs
+Comprueba la organización de los recintos del plano, ausencia de solapes
+entre sus huellas y la inversión de los tramos de escalera.
+También comprueba búsqueda, metadatos, pisos y selección visible del catálogo.
+Prueba manual: entrar, buscar C-200, Ver interior, cambiar a planta, cerrar
+la ficha y abrir Unión B–C. Comprueba que Espectador no tenga avatar ni WASD.
+Prueba de acceso completada en navegador: campos obligatorios, creación de
+cuenta, selección Mujer, entrada a Solitario, cierre, segundo ingreso con
+personaje conservado y entrada a Espectador. Sin errores de consola.
+
+9. REFERENCIAS CONSULTADAS
+Patrones de navegación, selección y propiedades de Autodesk Viewer:
+https://help.autodesk.com/cloudhelp/ENU/ADSKVIEWER-Help/files/ADSKVIEWER_Help_AutodeskViewerTools_html.html
+Interfaz desarrollada para este proyecto; sin importar código o assets ajenos.
+Criptografía y transporte:
+https://nodejs.org/api/crypto.html
+https://nodejs.org/download/release/latest-v24.x/docs/api/sqlite.html
+https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/deriveBits
+https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events
+
+10. ADAPTACIÓN DEL PLANO DE TORRE C — 03/12
+js/planta-c1/servicios.js: vestíbulo rectangular de los tres baños; fila de
+duchas independientes, Limpieza, Calentadores y cuarto técnico antes del paso.
+js/planta-c1/tecnicos.js: vestuarios con banco y casilleros después del paso;
+Vigilancia C-120, Comunicaciones, baño administrativo y depósito conservados
+o adaptados al fondo. El nicho junto a terraza sigue vacío, sin uso inventado.
+js/planta-c1/index.js: rótulos de planta derivados de cada recinto.
+js/planta-c1/escalera.js y js/pisos-torre-c.js: subida derecha y retorno
+izquierdo, con el mismo sentido en los pisos superiores para conservar
+altura libre. js/azotea-c.js alinea el vano final. Las aulas se conservan.
+js/interiores-c.js: retirado el rincón de café; sigue el comedor y su barra
+de atención. Se retira también su botón en index.html y vista en main.js.
